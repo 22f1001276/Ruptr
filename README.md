@@ -175,6 +175,21 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 adb install -r .\\app\\build\\outputs\\apk\\debug\\app-debug.apk
 ```
 
+## Hackathon submission package
+
+To keep the submission zip small, did not include generated or machine-local folders such as `app/build/`, `build/`, `.gradle/`, `.gradle-user-home/`, `.android-sdk/`, `.toolchains/`, `.kotlin/`, `.idea/`, `local.properties`, or build logs.
+
+If a tester needs to recreate the generated files, use the source tree plus their own Android SDK installation, or run the helper scripts in `scripts/` to set up the SDK locally. Then create `local.properties` and rebuild from the repository root:
+
+```powershell
+$env:JAVA_HOME = "C:\\Path\\To\\jdk-17"
+$env:Path = "$env:JAVA_HOME\\bin;$env:Path"
+
+gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+Those commands recreate the Gradle and app build outputs under the ignored folders above. If an APK is needed for device testing, install it after the build with `adb install -r .\\app\\build\\outputs\\apk\\debug\\app-debug.apk`.
+
 ## Device DNS validation
 
 RUPTR includes a physical-device Wi-Fi to mobile-data to Wi-Fi matrix for validating the live DNS path. See [DNS Shield device tests](docs/DNS-SHIELD-DEVICE-TESTS.md) for the setup and commands.
