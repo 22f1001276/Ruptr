@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RUPTR</string>
+    <string name="accessibility_service_label">RUPTR browser detector</string>
+    <string name="accessibility_service_description">Checks visible text in selected browsers against your on-device blocklist. RUPTR does not take screenshots, save page content, or send browsing data anywhere.</string>
+    <string name="panic_widget_name">RUPTR Panic Reset</string>
+    <string name="panic_widget_action">Start a RUPTR panic reset</string>
+</resources>
