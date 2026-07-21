@@ -38,6 +38,77 @@ flowchart LR
 
 The layers complement each other: DNS Shield quietly handles supported domain lookups, while browser detection creates a compassionate, visible intervention when it sees direct user intent in a selected browser.
 
+## Collaboration with Codex and GPT-5.6
+
+Building Ruptr was my first experience developing an Android application of this scale, and I collaborated with **Codex and GPT-5.6** throughout the entire development process. I used the codex and GPT-5.6 as the android developer working for me.
+
+### How Codex Helped
+
+Most of the project was built through an iterative workflow with Codex. I would describe a feature or problem, review the proposed implementation, test it on my device, and then refine it together until it behaved the way I wanted.
+
+Codex helped me:
+
+- Build Android features in Kotlin
+- Implement the Local VPN service
+- Work with the Accessibility Service
+- Integrate DNS-based website blocking
+- Debug crashes and Android lifecycle issues
+- Refactor code into cleaner, reusable components
+- Understand Android APIs and best practices
+
+### Engineering Decisions
+
+Codex not just used in writing code- it also shape the structure and features of the apps.
+Some important engineering decisions included:
+
+- Using **Local VPN + DNS filtering + Accessibility Service** together instead of relying on a single blocking method.
+- Keeping website filtering on-device to improve privacy and reduce latency.
+- Structuring the project into modular components to make future development easier.
+- Improving the reliability of background protection using Android foreground services.
+
+
+### Product & Design Decisions
+
+GPT-5.6 and Codex also helped refine the overall user experience.
+
+Together we explored ideas such as:
+
+- Designing the Panic Button flow.
+- Making blocked moments feel supportive instead of punitive.
+- Organizing the dashboard around recovery instead of restrictions.
+- Improving onboarding and permissions.
+- Choosing wording that encourages users instead of making them feel judged.
+
+### Debugging and Iteration
+
+Like most software projects, Ruptr went through many steps debugging and refinement.
+
+Codex helped troubleshoot issues involving:
+- VPN service reliability
+- Accessibility Service behavior
+- Android background execution
+- Permission handling
+- Gradle configuration
+- Kotlin errors
+- Performance improvements
+
+### How GPT-5.6 Contributed
+
+While Codex focused primarily on implementation, GPT-5.6 helped with the broader aspects of the project.
+
+It assisted with:
+
+- Feature planning
+- User experience ideas
+- Project architecture discussions
+- Documentation
+- README writing
+- Demo preparation
+- Presentation planning
+
+This allowed me to spend more time thinking about the problem I wanted to solve instead of getting stuck on implementation details.
+
+
 ## Built around your choices
 
 ### Protection that stays understandable
