@@ -306,6 +306,14 @@ class RuptrVpnService : VpnService() {
 
     private fun resolveDnsQuery(query: ByteArray): ByteArray? {
         val question = DnsPackets.parseQuestion(query) ?: return null
+
+        if (ProtectionPreferences.safeSearchEnabled(this)) {
+            val safeSearchResponse = getSafeSearchResponse(query, question)
+            if (safeSearchResponse != null) {
+                return safeSearchResponse
+            }
+        }
+
         return if (isBlockedDomain(question.domain)) {
             // A DNS lookup has no reliable foreground-app or user-intent attribution: browsers
             // routinely prefetch third-party hosts in both regular and Incognito tabs. Enforce
@@ -316,6 +324,29 @@ class RuptrVpnService : VpnService() {
         } else {
             forwardToUpstream(query) ?: DnsPackets.servfailResponse(query, question)
         }
+    }
+
+    private fun getSafeSearchResponse(query: ByteArray, question: Question): ByteArray? {
+        val isAQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 1 }
+        val isAaaaQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 28 }
+
+        if (!isAQuery && !isAaaaQuery) return null
+
+        val domain = question.domain
+        if (domain.endsWith("google.com")) {
+            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(216.toByte(), 239.toByte(), 38, 120))
+            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x20, 0x01, 0x48, 0x60, 0x48, 0x02, 0x00, 0x32, 0, 0, 0, 0, 0, 0, 0, 0x78))
+        }
+        if (domain.endsWith("bing.com")) {
+            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(204.toByte(), 79, 197.toByte(), 220.toByte()))
+            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x26, 0x20, 0x01, 0xec.toByte(), 0x0c, 0x11, 0, 0, 0, 0, 0, 0, 0, 0, 0x02, 0x00))
+        }
+        if (domain.endsWith("youtube.com") || domain.endsWith("youtube-nocookie.com") || domain.endsWith("youtubei.googleapis.com") || domain.endsWith("youtube.googleapis.com")) {
+            // moderate restrict VIP
+            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(216.toByte(), 239.toByte(), 38, 120))
+            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x20, 0x01, 0x48, 0x60, 0x48, 0x02, 0x00, 0x32, 0, 0, 0, 0, 0, 0, 0, 0x78))
+        }
+        return null
     }
 
     private fun isBlockedDomain(domain: String): Boolean =

@@ -120,6 +120,50 @@ internal object DnsPackets {
 
     fun servfailResponse(query: ByteArray, question: Question): ByteArray = response(query, question, rCode = 2)
 
+    fun ipv4AddressResponse(query: ByteArray, question: Question, ipAddress: ByteArray): ByteArray {
+        val response = ByteArray(DNS_HEADER_BYTES + question.encodedQuestion.size + 16)
+        response[0] = query[0]
+        response[1] = query[1]
+        val queryFlags = readU16(query, 2)
+        val responseFlags = 0x8000 or (queryFlags and 0x0100) or 0x0080
+        writeU16(response, 2, responseFlags)
+        writeU16(response, 4, 1)
+        writeU16(response, 6, 1) // 1 answer
+        question.encodedQuestion.copyInto(response, destinationOffset = DNS_HEADER_BYTES)
+        var offset = DNS_HEADER_BYTES + question.encodedQuestion.size
+        writeU16(response, offset, 0xC00C) // pointer to question name
+        writeU16(response, offset + 2, 1) // Type A
+        writeU16(response, offset + 4, 1) // Class IN
+        writeU16(response, offset + 6, 0)
+        writeU16(response, offset + 8, 300) // TTL 300
+        writeU16(response, offset + 10, 4) // Data length 4
+        ipAddress.copyInto(response, destinationOffset = offset + 12)
+        return response
+    }
+
+    fun ipv6AddressResponse(query: ByteArray, question: Question, ipAddress: ByteArray): ByteArray {
+        val response = ByteArray(DNS_HEADER_BYTES + question.encodedQuestion.size + 28)
+        response[0] = query[0]
+        response[1] = query[1]
+        val queryFlags = readU16(query, 2)
+        val responseFlags = 0x8000 or (queryFlags and 0x0100) or 0x0080
+        writeU16(response, 2, responseFlags)
+        writeU16(response, 4, 1)
+        writeU16(response, 6, 1) // 1 answer
+        question.encodedQuestion.copyInto(response, destinationOffset = DNS_HEADER_BYTES)
+        var offset = DNS_HEADER_BYTES + question.encodedQuestion.size
+        writeU16(response, offset, 0xC00C) // pointer
+        writeU16(response, offset + 2, 28) // Type AAAA
+        writeU16(response, offset + 4, 1) // Class IN
+        writeU16(response, offset + 6, 0)
+        writeU16(response, offset + 8, 300) // TTL 300
+        writeU16(response, offset + 10, 16) // Data length 16
+        ipAddress.copyInto(response, destinationOffset = offset + 12)
+        return response
+    }
+
+    fun emptyResponse(query: ByteArray, question: Question): ByteArray = response(query, question, rCode = 0)
+
     fun buildIpv4UdpResponse(request: Ipv4UdpPacket, dnsPayload: ByteArray): ByteArray {
         val totalBytes = IPV4_HEADER_BYTES + UDP_HEADER_BYTES + dnsPayload.size
         val response = ByteArray(totalBytes)

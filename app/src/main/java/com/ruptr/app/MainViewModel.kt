@@ -94,6 +94,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (result == SessionResult.FAIL) {
                 DailyReflectionPreferences.markOutcome(getApplication(), DailyReflectionOutcome.RELAPSE)
             }
+            
+            // Sync to Leaderboard after a result
+            syncLeaderboard()
+        }
+    }
+
+    private suspend fun syncLeaderboard() {
+        try {
+            val stats = repository.getStats() ?: return
+            val context = getApplication<Application>()
+            val leaderboardRepo = com.ruptr.app.data.LeaderboardRepository(
+                com.google.firebase.auth.ktx.auth,
+                com.google.firebase.firestore.ktx.firestore
+            )
+            if (leaderboardRepo.signInAnonymously()) {
+                val prefs = context.getSharedPreferences("ruptr_gamification", Context.MODE_PRIVATE)
+                var name = prefs.getString("gamified_name", null)
+                if (name == null) {
+                    name = leaderboardRepo.generateGamifiedName()
+                    prefs.edit().putString("gamified_name", name).apply()
+                }
+                leaderboardRepo.syncStats(stats.currentStreak, stats.totalWins, name)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("MainViewModel", "Leaderboard sync failed", e)
         }
     }
 

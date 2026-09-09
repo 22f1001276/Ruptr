@@ -7,6 +7,9 @@ import com.ruptr.app.data.RuptrDatabase
 import com.ruptr.app.data.RuptrRepository
 import com.ruptr.app.services.EveningReflectionScheduler
 
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp
 class RuptrApplication : Application() {
     val database: RuptrDatabase by lazy { RuptrDatabase.create(this) }
     val repository: RuptrRepository by lazy { RuptrRepository(database) }

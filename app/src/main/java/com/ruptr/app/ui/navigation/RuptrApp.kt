@@ -44,7 +44,12 @@ import com.ruptr.app.ui.overlay.StreakResetScreen
 import com.ruptr.app.ui.overlay.InterventionScreen
 import com.ruptr.app.ui.overlay.SupportEscalationScreen
 import com.ruptr.app.ui.overlay.UrgeCheckInScreen
-import com.ruptr.app.ui.settings.SettingsScreen
+import com.ruptr.app.ui.settings.SettingsMenuScreen
+import com.ruptr.app.ui.settings.ProtectionSettingsScreen
+import com.ruptr.app.ui.settings.FocusToolsScreen
+import com.ruptr.app.ui.settings.SupportPlanScreen
+import com.ruptr.app.ui.settings.DetectionPrivacyScreen
+import com.ruptr.app.ui.settings.AppearanceSafetyScreen
 import com.ruptr.app.ui.settings.UninstallReflectionScreen
 import com.ruptr.app.widgets.RuptrPanicWidgetProvider
 import com.ruptr.app.services.RuptrForegroundService
@@ -65,6 +70,11 @@ object RuptrRoute {
     const val INTERVENTION = "intervention"
     const val SUPPORT_ESCALATION = "supportescalation"
     const val SETTINGS = "settings"
+    const val SETTINGS_PROTECTION = "settings_protection"
+    const val SETTINGS_FOCUS = "settings_focus"
+    const val SETTINGS_SUPPORT = "settings_support"
+    const val SETTINGS_DETECTION = "settings_detection"
+    const val SETTINGS_APPEARANCE = "settings_appearance"
     const val UNINSTALL_REFLECTION = "uninstallreflection"
 }
 
@@ -294,27 +304,29 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
             )
         }
         composable(RuptrRoute.SETTINGS) {
-            SettingsScreen(
+            SettingsMenuScreen(
+                onBack = navController::popBackStack,
+                onNavigateToProtection = { navController.navigate(RuptrRoute.SETTINGS_PROTECTION) },
+                onNavigateToFocus = { navController.navigate(RuptrRoute.SETTINGS_FOCUS) },
+                onNavigateToSupport = { navController.navigate(RuptrRoute.SETTINGS_SUPPORT) },
+                onNavigateToDetection = { navController.navigate(RuptrRoute.SETTINGS_DETECTION) },
+                onNavigateToAppearance = { navController.navigate(RuptrRoute.SETTINGS_APPEARANCE) },
+            )
+        }
+        composable(RuptrRoute.SETTINGS_PROTECTION) {
+            ProtectionSettingsScreen(
                 coordinatorActive = state.protection.coordinatorActive,
                 accessibilityActive = state.protection.accessibilityActive,
                 vpnActive = state.protection.vpnActive,
                 safeSearchEnabled = state.protection.safeSearchEnabled,
                 safeSearchActive = state.protection.safeSearchActive,
                 dnsShieldStatus = state.protection.vpnStatus,
+                idleProtectionActive = DeviceIdleProtection.isEnabled(context),
                 onBack = navController::popBackStack,
                 onStartCoordinator = { RuptrForegroundService.start(context) },
-                onOpenAccessibilitySettings = {
-                    openAccessibilitySettings()
-                },
-                idleProtectionActive = DeviceIdleProtection.isEnabled(context),
-                onRequestIdleProtection = {
-                    context.startActivity(DeviceIdleProtection.requestIntent(context))
-                },
-                onOpenAlwaysOnVpnSettings = {
-                    context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
-                },
-                onAddPanicWidget = { requestPanicWidget(context) },
-                onOpenUninstallReflection = { navController.navigate(RuptrRoute.UNINSTALL_REFLECTION) },
+                onOpenAccessibilitySettings = openAccessibilitySettings,
+                onRequestIdleProtection = { context.startActivity(DeviceIdleProtection.requestIntent(context)) },
+                onOpenAlwaysOnVpnSettings = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) },
                 onToggleVpn = toggleVpn,
                 onToggleSafeSearch = {
                     com.ruptr.app.services.ProtectionPreferences.setSafeSearchEnabled(
@@ -322,6 +334,26 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
                         !state.protection.safeSearchEnabled,
                     )
                 },
+            )
+        }
+        composable(RuptrRoute.SETTINGS_FOCUS) {
+            FocusToolsScreen(
+                accessibilityActive = state.protection.accessibilityActive,
+                onBack = navController::popBackStack,
+                onAddPanicWidget = { requestPanicWidget(context) },
+                onOpenAccessibilitySettings = openAccessibilitySettings,
+            )
+        }
+        composable(RuptrRoute.SETTINGS_SUPPORT) {
+            SupportPlanScreen(onBack = navController::popBackStack)
+        }
+        composable(RuptrRoute.SETTINGS_DETECTION) {
+            DetectionPrivacyScreen(onBack = navController::popBackStack)
+        }
+        composable(RuptrRoute.SETTINGS_APPEARANCE) {
+            AppearanceSafetyScreen(
+                onBack = navController::popBackStack,
+                onOpenUninstallReflection = { navController.navigate(RuptrRoute.UNINSTALL_REFLECTION) }
             )
         }
         composable(RuptrRoute.UNINSTALL_REFLECTION) {
