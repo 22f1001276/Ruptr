@@ -326,7 +326,7 @@ class RuptrVpnService : VpnService() {
         }
     }
 
-    private fun getSafeSearchResponse(query: ByteArray, question: Question): ByteArray? {
+    private fun getSafeSearchResponse(query: ByteArray, question: DnsPackets.Question): ByteArray? {
         val isAQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 1 }
         val isAaaaQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 28 }
 

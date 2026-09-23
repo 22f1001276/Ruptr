@@ -1,5 +1,6 @@
 package com.ruptr.app.ui.settings
 
+import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -31,7 +32,7 @@ fun AppearanceSafetyScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val billingManager = remember { BillingManager(context) }
-    val isPremium by billingManager.isPremiumUser.collectAsStateWithLifecycle()
+    val isPremium by billingManager.isAdFree.collectAsStateWithLifecycle(initialValue = false)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = RuptrColor.Void) {
@@ -82,7 +83,7 @@ fun AppearanceSafetyScreen(
                     )
                     if (!isPremium) {
                         Button(
-                            onClick = { billingManager.launchBillingFlow(context as android.app.Activity) },
+                            onClick = { billingManager.launchPurchaseFlow(context as Activity) },
                             modifier = Modifier.fillMaxWidth().height(48.dp).padding(top = 14.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(

@@ -1,13 +1,18 @@
 package com.ruptr.app
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.firestore
 import com.ruptr.app.data.Session
 import com.ruptr.app.data.SessionResult
 import com.ruptr.app.data.UserStats
 import com.ruptr.app.data.DailyReflectionOutcome
 import com.ruptr.app.data.DailyReflectionPreferences
+import com.ruptr.app.data.LeaderboardRepository
 import com.ruptr.app.services.AccessibilityServiceStatus
 import com.ruptr.app.services.DnsShieldStatus
 import com.ruptr.app.services.ProtectionPreferences
@@ -102,11 +107,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun syncLeaderboard() {
         try {
-            val stats = repository.getStats() ?: return
+            val currentStats = stats.value
             val context = getApplication<Application>()
-            val leaderboardRepo = com.ruptr.app.data.LeaderboardRepository(
-                com.google.firebase.auth.ktx.auth,
-                com.google.firebase.firestore.ktx.firestore
+            val leaderboardRepo = LeaderboardRepository(
+                Firebase.auth,
+                Firebase.firestore
             )
             if (leaderboardRepo.signInAnonymously()) {
                 val prefs = context.getSharedPreferences("ruptr_gamification", Context.MODE_PRIVATE)
@@ -115,7 +120,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     name = leaderboardRepo.generateGamifiedName()
                     prefs.edit().putString("gamified_name", name).apply()
                 }
-                leaderboardRepo.syncStats(stats.currentStreak, stats.totalWins, name)
+                leaderboardRepo.syncStats(currentStats.currentStreak, currentStats.totalWins, name)
             }
         } catch (e: Exception) {
             android.util.Log.e("MainViewModel", "Leaderboard sync failed", e)
