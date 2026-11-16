@@ -8,6 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +50,19 @@ fun ProtectionSettingsScreen(
         DnsShieldConnectionState.OFF,
         DnsShieldConnectionState.ERROR,
     )
+    // Stopping a running shield is the one action here that removes protection, so it goes
+    // through a short deliberate pause instead of a single tap.
+    var confirmingStop by rememberSaveable { mutableStateOf(false) }
+    if (confirmingStop) {
+        FrictionFlowScreen(
+            onSuccess = {
+                confirmingStop = false
+                onToggleVpn()
+            },
+            onCancel = { confirmingStop = false },
+        )
+        return
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = RuptrColor.Void) {
@@ -105,7 +122,8 @@ fun ProtectionSettingsScreen(
             Spacer(Modifier.height(24.dp))
             Text(
                 text = when {
-                    vpnActive -> "DNS Shield is filtering standard DNS while normal traffic stays on your existing network. Browser Secure DNS and Android Private DNS can bypass DNS-only filtering, so keep them off for the strongest domain protection."
+                    dnsShieldStatus.privateDnsWarning != null -> dnsShieldStatus.detail
+                    vpnActive -> "DNS Shield is filtering standard DNS while normal traffic stays on your existing network. It also blocks the public Secure DNS providers that browsers use to go around DNS filtering, so keep browser Secure DNS and Android Private DNS off or on Automatic."
                     vpnRunning -> dnsShieldStatus.detail
                     coordinatorActive -> "Coordinator is running. Enable each detector separately so its indicator can turn active."
                     else -> "Start the coordinator first, then enable the browser detector in Android settings. It never stores page content."
@@ -128,7 +146,7 @@ fun ProtectionSettingsScreen(
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
                 text = if (vpnRunning) "STOP DNS SHIELD" else "ENABLE DNS SHIELD",
-                onClick = onToggleVpn,
+                onClick = { if (vpnRunning) confirmingStop = true else onToggleVpn() },
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(

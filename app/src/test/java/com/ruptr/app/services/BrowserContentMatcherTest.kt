@@ -67,6 +67,37 @@ class BrowserContentMatcherTest {
     }
 
     @Test
+    fun `matches a phrase keyword inside an encoded results URL`() {
+        listOf(
+            "google.com/search?q=adult+videos&sca_esv=1",
+            "duckduckgo.com/?q=adult%20videos",
+            "example.com/tags/adult-videos",
+        ).forEach { address ->
+            assertEquals(
+                address,
+                "adult videos",
+                BrowserContentMatcher.findKeyword(listOf(address), setOf("adult videos")),
+            )
+        }
+    }
+
+    @Test
+    fun `finds an explicit stem inside a compound token`() {
+        assertEquals("porn", BrowserContentMatcher.findExplicitStem(listOf("freepornhd")))
+        assertEquals("porn", BrowserContentMatcher.findExplicitStem(listOf("bing.com/search?q=best+PornSites")))
+        assertEquals("hentai", BrowserContentMatcher.findExplicitStem(listOf("example.org/hentaiworld")))
+    }
+
+    @Test
+    fun `does not report an explicit stem for ordinary addresses`() {
+        assertNull(
+            BrowserContentMatcher.findExplicitStem(
+                listOf("google.com/search?q=popcorn+recipe", "en.wikipedia.org/wiki/Sussex", "airport parking"),
+            ),
+        )
+    }
+
+    @Test
     fun `matches a whole keyword in a browser search`() {
         val match = BrowserContentMatcher.findKeyword(
             visibleText = listOf("Search results for adult videos"),

@@ -15,11 +15,22 @@ data class DnsShieldStatus(
     val state: DnsShieldConnectionState = DnsShieldConnectionState.OFF,
     val transport: String? = null,
     val resolverAddress: String? = null,
+    /** Set while Android Private DNS names a provider, which sends lookups around the shield. */
+    val privateDnsHost: String? = null,
 ) {
     val isFiltering: Boolean get() = state == DnsShieldConnectionState.ACTIVE
 
+    val privateDnsWarning: String?
+        get() = privateDnsHost
+            ?.takeIf { state == DnsShieldConnectionState.ACTIVE || state == DnsShieldConnectionState.STARTING }
+            ?.let { host ->
+                "Android Private DNS is set to $host, which sends lookups around DNS Shield. RUPTR " +
+                    "blocks that provider while the shield is on, so websites may stop loading. " +
+                    "In Android network settings, set Private DNS to Off or Automatic."
+            }
+
     val detail: String
-        get() = when (state) {
+        get() = privateDnsWarning ?: when (state) {
             DnsShieldConnectionState.OFF -> "DNS Shield is off."
             DnsShieldConnectionState.STARTING -> "Connecting to the current network."
             DnsShieldConnectionState.ACTIVE -> listOfNotNull(transport, resolverAddress?.let { "resolver $it" })

@@ -1,5 +1,7 @@
 package com.ruptr.app.services
 
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 /**
@@ -23,15 +25,48 @@ internal object BrowserContentMatcher {
     fun findKeyword(visibleText: List<String>, keywords: Set<String>): String? {
         if (keywords.isEmpty()) return null
 
+        val normalizedKeywords = keywords.map(::normalizeForMatching).filter(String::isNotEmpty)
         return visibleText.asSequence()
-            .map(::normalizeForMatching)
+            .flatMap(::matchingForms)
             .flatMap { text ->
-                keywords.asSequence()
-                    .map(::normalizeForMatching)
-                    .filter { keyword -> keyword.isNotEmpty() && containsWholeKeyword(text, keyword) }
+                normalizedKeywords.asSequence().filter { keyword -> containsWholeKeyword(text, keyword) }
             }
             .firstOrNull()
     }
+
+    /**
+     * Built-in, unambiguous explicit stems. Unlike user keywords these match inside a longer
+     * token, so compounds such as "freeporn", "pornhd" or a "/porn-videos" URL path are caught
+     * even though they are not whole words.
+     */
+    fun findExplicitStem(visibleText: List<String>): String? = visibleText.asSequence()
+        .flatMap(::matchingForms)
+        .flatMap { text -> EXPLICIT_STEMS.asSequence().filter(text::contains) }
+        .firstOrNull()
+
+    /**
+     * A settled address is URL-encoded ("q=adult+videos", "adult%20videos", "/adult-videos").
+     * Matching both the raw text and a decoded, punctuation-collapsed form lets one phrase rule
+     * cover typed text and the final URL alike.
+     */
+    private fun matchingForms(value: String): Sequence<String> {
+        val raw = normalizeForMatching(value)
+        val decoded = normalizeForMatching(
+            decodeAddressText(value).replace(NON_ALPHANUMERIC, " "),
+        )
+        return if (decoded == raw) sequenceOf(raw) else sequenceOf(raw, decoded)
+    }
+
+    private fun decodeAddressText(value: String): String = runCatching {
+        URLDecoder.decode(value, StandardCharsets.UTF_8.name())
+    }.getOrDefault(value)
+
+    private val NON_ALPHANUMERIC = Regex("[^\\p{L}\\p{N}]+")
+
+    private val EXPLICIT_STEMS = setOf(
+        "porn", "p0rn", "pr0n", "hentai", "xvideos", "xnxx", "xhamster", "redtube", "brazzers",
+        "onlyfans", "chaturbate", "stripchat", "spankbang", "rule34", "nsfw",
+    )
 
     /**
      * Keywords are user-facing safety cues, not arbitrary substrings. A whole-word/phrase match

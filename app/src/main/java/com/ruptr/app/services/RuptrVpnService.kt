@@ -327,30 +327,26 @@ class RuptrVpnService : VpnService() {
     }
 
     private fun getSafeSearchResponse(query: ByteArray, question: DnsPackets.Question): ByteArray? {
-        val isAQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 1 }
-        val isAaaaQuery = question.encodedQuestion.let { it.size >= 4 && it[it.size - 4].toInt() == 0 && it[it.size - 3].toInt() == 28 }
-
-        if (!isAQuery && !isAaaaQuery) return null
-
-        val domain = question.domain
-        if (domain.endsWith("google.com")) {
-            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(216.toByte(), 239.toByte(), 38, 120))
-            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x20, 0x01, 0x48, 0x60, 0x48, 0x02, 0x00, 0x32, 0, 0, 0, 0, 0, 0, 0, 0x78))
+        val engine = SafeSearchHosts.engineFor(question.domain) ?: return null
+        val encoded = question.encodedQuestion
+        if (encoded.size < 4) return null
+        val queryType = ((encoded[encoded.size - 4].toInt() and 0xFF) shl 8) or
+            (encoded[encoded.size - 3].toInt() and 0xFF)
+        return when (queryType) {
+            DNS_TYPE_A -> DnsPackets.ipv4AddressResponse(query, question, engine.ipv4)
+            DNS_TYPE_AAAA -> DnsPackets.ipv6AddressResponse(query, question, engine.ipv6)
+            // HTTPS/SVCB records carry the engine's real address hints. Forwarding them would let
+            // a browser connect around the SafeSearch address, so answer "no such record".
+            DNS_TYPE_SVCB, DNS_TYPE_HTTPS -> DnsPackets.emptyResponse(query, question)
+            else -> null
         }
-        if (domain.endsWith("bing.com")) {
-            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(204.toByte(), 79, 197.toByte(), 220.toByte()))
-            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x26, 0x20, 0x01, 0xec.toByte(), 0x0c, 0x11, 0, 0, 0, 0, 0, 0, 0, 0, 0x02, 0x00))
-        }
-        if (domain.endsWith("youtube.com") || domain.endsWith("youtube-nocookie.com") || domain.endsWith("youtubei.googleapis.com") || domain.endsWith("youtube.googleapis.com")) {
-            // moderate restrict VIP
-            return if (isAQuery) DnsPackets.ipv4AddressResponse(query, question, byteArrayOf(216.toByte(), 239.toByte(), 38, 120))
-            else DnsPackets.ipv6AddressResponse(query, question, byteArrayOf(0x20, 0x01, 0x48, 0x60, 0x48, 0x02, 0x00, 0x32, 0, 0, 0, 0, 0, 0, 0, 0x78))
-        }
-        return null
     }
 
     private fun isBlockedDomain(domain: String): Boolean =
-        BlocklistManager.isBlocked(domain) || ProtectionPreferences.isUserBlockedDomain(this, domain)
+        domain == FIREFOX_DOH_CANARY_DOMAIN ||
+            EncryptedDnsHosts.isEncryptedDnsHost(domain, currentUpstream()?.privateDnsHost) ||
+            BlocklistManager.isBlocked(domain) ||
+            ProtectionPreferences.isUserBlockedDomain(this, domain)
 
     private fun forwardToUpstream(query: ByteArray): ByteArray? {
         val upstream = currentUpstream() ?: run {
@@ -407,6 +403,7 @@ class RuptrVpnService : VpnService() {
             state = DnsShieldConnectionState.ACTIVE,
             transport = preferredTarget.transport,
             resolverAddress = resolver.hostAddress,
+            privateDnsHost = preferredTarget.privateDnsHost,
         )
         if (status.value != activeStatus) publishStatus(activeStatus)
     }
@@ -495,8 +492,17 @@ class RuptrVpnService : VpnService() {
             ) {
                 null
             } else {
-                val resolvers = connectivity.getLinkProperties(network)?.dnsServers.orEmpty()
+                val linkProperties = connectivity.getLinkProperties(network)
+                val resolvers = linkProperties?.dnsServers.orEmpty()
                     .filter(::isUsableResolver)
+                // A named Private DNS provider ("strict" mode) makes Android send lookups to
+                // that provider over TLS instead of to this tunnel.
+                val privateDnsHost = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    linkProperties?.privateDnsServerName?.trim()?.trimEnd('.')?.lowercase()
+                        ?.takeIf(String::isNotEmpty)
+                } else {
+                    null
+                }
                 when (
                     val selection = DnsShieldNetworkSelector.select(
                         network = network,
@@ -507,6 +513,7 @@ class RuptrVpnService : VpnService() {
                         network = selection.network,
                         resolvers = listOf(selection.resolver) + resolvers.filterNot { it == selection.resolver },
                         transport = transportLabel(capabilities),
+                        privateDnsHost = privateDnsHost,
                     )
                     else -> null
                 }
@@ -515,15 +522,24 @@ class RuptrVpnService : VpnService() {
     }
 
     private fun applyUpstream(target: UpstreamTarget) {
+        var privateDnsChanged = false
         val keepActiveStatus = synchronized(upstreamLock) {
             val previous = upstream
             upstream = target
+            privateDnsChanged = previous?.privateDnsHost != target.privateDnsHost
             previous?.network == target.network &&
                 previous.resolvers == target.resolvers &&
+                !privateDnsChanged &&
                 status.value.isFiltering
         }
         consecutiveUpstreamFailures.set(0)
         setUnderlyingNetworks(arrayOf(target.network))
+        if (privateDnsChanged) {
+            // Refresh the ongoing notification so the Private DNS warning appears and clears.
+            runCatching {
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+            }
+        }
         if (keepActiveStatus) return
         publishStatus(
             DnsShieldStatus(
@@ -532,6 +548,7 @@ class RuptrVpnService : VpnService() {
                 state = DnsShieldConnectionState.STARTING,
                 transport = target.transport,
                 resolverAddress = target.resolver.hostAddress,
+                privateDnsHost = target.privateDnsHost,
             ),
         )
     }
@@ -617,20 +634,24 @@ class RuptrVpnService : VpnService() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stopShield = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, RuptrVpnService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val privateDnsHost = currentUpstream()?.privateDnsHost
+        // There is deliberately no "Stop" action here. Turning the shield off from the shade in
+        // one tap, at the moment of an urge, defeats it; stopping goes through the in-app pause.
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ruptr_mark)
-            .setContentTitle("RUPTR DNS Shield is active")
-            .setContentText("Filtering DNS with your local blocklist")
+            .setContentTitle(
+                if (privateDnsHost == null) "RUPTR DNS Shield is active" else "Turn off Android Private DNS",
+            )
+            .setContentText(
+                if (privateDnsHost == null) {
+                    "Filtering DNS with your local blocklist"
+                } else {
+                    "Private DNS ($privateDnsHost) bypasses the shield. Set it to Off or Automatic."
+                },
+            )
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
             .setContentIntent(openApp)
-            .addAction(0, "Stop", stopShield)
             .build()
     }
 
@@ -653,6 +674,15 @@ class RuptrVpnService : VpnService() {
         private const val CHANNEL_ID = "ruptr_dns_shield"
         private const val NOTIFICATION_ID = 102
         private const val DNS_PORT = 53
+        private const val DNS_TYPE_A = 1
+        private const val DNS_TYPE_AAAA = 28
+        private const val DNS_TYPE_SVCB = 64
+        private const val DNS_TYPE_HTTPS = 65
+        /**
+         * Firefox turns off its default DNS-over-HTTPS when this name does not resolve, which
+         * keeps its lookups on the filtered system path instead of going around the shield.
+         */
+        private const val FIREFOX_DOH_CANARY_DOMAIN = "use-application-dns.net"
         private const val MTU = 1500
         private const val MAX_PACKET_BYTES = 4096
         private const val MAX_DNS_MESSAGE_BYTES = 4096
@@ -693,6 +723,7 @@ class RuptrVpnService : VpnService() {
         val network: Network,
         val resolvers: List<InetAddress>,
         val transport: String,
+        val privateDnsHost: String? = null,
     ) {
         val resolver: InetAddress get() = resolvers.first()
     }

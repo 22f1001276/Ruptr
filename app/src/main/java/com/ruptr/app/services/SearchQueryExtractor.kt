@@ -23,6 +23,15 @@ internal object SearchQueryExtractor {
         return raw.takeUnless(::looksLikeAddress)
     }
 
+    /**
+     * The search terms of an already-submitted results URL, or null when the address carries no
+     * search parameter. Used for settled addresses, where free text is not a pending search.
+     */
+    fun submittedQuery(rawValue: String): String? {
+        val raw = normalize(rawValue) ?: return null
+        return extractQueryParameter(raw)?.let(::normalize)
+    }
+
     fun firstSearchIntent(addressCandidates: List<String>): String? = addressCandidates
         .asSequence()
         .mapNotNull(::extract)

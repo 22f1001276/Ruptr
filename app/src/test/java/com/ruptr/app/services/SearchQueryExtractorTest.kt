@@ -37,6 +37,16 @@ class SearchQueryExtractorTest {
     }
 
     @Test
+    fun `reads the submitted query only from a results URL`() {
+        assertEquals(
+            "uncensored private footage",
+            SearchQueryExtractor.submittedQuery("google.com/search?q=uncensored+private+footage&hl=en"),
+        )
+        assertEquals(null, SearchQueryExtractor.submittedQuery("example.com/articles/latest"))
+        assertEquals(null, SearchQueryExtractor.submittedQuery("Example Domain page title"))
+    }
+
+    @Test
     fun `local model only blocks a high confidence query risk`() {
         val model = OnDeviceExplicitContentClassifier()
 

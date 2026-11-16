@@ -117,17 +117,7 @@ class RuptrAccessibilityService : AccessibilityService() {
         // are reserved for domain navigation below, so opening a private tab or updating page
         // chrome cannot be mistaken for a user-entered search.
         val eventAddressCandidates = addressCandidatesFromEvent(event)
-        val match = eventAddressCandidates.firstOrNull { candidate ->
-            BlocklistManager.isBlocked(candidate) ||
-                ProtectionPreferences.isUserBlockedDomain(this, candidate)
-        }
-            ?.let { "domain:$it" }
-            ?: if (eventAddressCandidates.isNotEmpty() && ProtectionPreferences.safeSearchEnabled(this)) {
-                BrowserContentMatcher.findKeyword(eventAddressCandidates, blockedKeywords())
-            } else {
-                null
-            }
-                ?.let { "keyword:$it" }
+        val match = findRuleMatch(eventAddressCandidates)
 
         if (match != null) {
             cancelPendingInference()
@@ -229,14 +219,17 @@ class RuptrAccessibilityService : AccessibilityService() {
                 pendingDomainScans.remove(scan)
                 val root = activeBrowserRoot(packageName) ?: return@Runnable
                 try {
-                    val matchedDomain = readVisibleContent(root)
-                        .addressCandidates
-                        .firstOrNull { candidate ->
-                            BlocklistManager.isBlocked(candidate) ||
-                                ProtectionPreferences.isUserBlockedDomain(this, candidate)
-                        }
-                    if (matchedDomain != null && triggerGate.shouldTrigger("$packageName:domain:$matchedDomain")) {
+                    val candidates = knownAddressCandidates(root, packageName)
+                        .ifEmpty { readVisibleContent(root).addressCandidates }
+                    // A search reached by tapping a suggestion, a link, voice input or the
+                    // engine's own in-page box never produces an address-field edit, so the
+                    // settled URL gets the same keyword and query checks as typed text.
+                    val match = findRuleMatch(candidates) ?: findSubmittedQueryRisk(candidates)
+                    if (match != null && triggerGate.shouldTrigger("$packageName:$match")) {
                         cancelPendingInference()
+                        // Leave the matched page first. Otherwise the same address is still on
+                        // screen when the reset ends and immediately re-opens the interruption.
+                        performGlobalAction(GLOBAL_ACTION_BACK)
                         launchInterruption()
                     }
                 } finally {
@@ -246,6 +239,55 @@ class RuptrAccessibilityService : AccessibilityService() {
             pendingDomainScans += scan
             mainHandler.postDelayed(scan, delayMs)
         }
+    }
+
+    /** Domain rules always apply; keyword and stem rules follow the Search Guard setting. */
+    private fun findRuleMatch(candidates: List<String>): String? {
+        if (candidates.isEmpty()) return null
+        candidates.firstOrNull { candidate ->
+            BlocklistManager.isBlocked(candidate) ||
+                ProtectionPreferences.isUserBlockedDomain(this, candidate)
+        }?.let { return "domain:$it" }
+        if (!ProtectionPreferences.safeSearchEnabled(this)) return null
+        val keyword = BrowserContentMatcher.findKeyword(candidates, blockedKeywords())
+            ?: BrowserContentMatcher.findExplicitStem(candidates)
+        return keyword?.let { "keyword:$it" }
+    }
+
+    /** Scores the search terms of an already-loaded results URL with the local model. */
+    private fun findSubmittedQueryRisk(candidates: List<String>): String? {
+        if (!ProtectionPreferences.safeSearchEnabled(this)) return null
+        return candidates.asSequence()
+            .mapNotNull(SearchQueryExtractor::submittedQuery)
+            .firstOrNull(queryRiskClassifier::isHighConfidenceRisk)
+            ?.let { "model:$it" }
+    }
+
+    /**
+     * Asks the browser for its address view by ID. This is cheaper than walking the tree and is
+     * not limited by [MAX_NODES], which a large page can exhaust before the toolbar is reached.
+     * It also still answers while the toolbar is scrolled off screen.
+     */
+    private fun knownAddressCandidates(root: AccessibilityNodeInfo, packageName: String): List<String> {
+        val candidates = mutableListOf<String>()
+        for (viewId in KNOWN_ADDRESS_VIEW_IDS) {
+            val nodes = runCatching {
+                root.findAccessibilityNodeInfosByViewId("$packageName:id/$viewId")
+            }.getOrNull().orEmpty()
+            nodes.forEach { node ->
+                try {
+                    if (candidates.size < MAX_ADDRESS_CANDIDATES) {
+                        node.text?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let(candidates::add)
+                        node.contentDescription?.toString()?.trim()?.takeIf(String::isNotEmpty)
+                            ?.let(candidates::add)
+                    }
+                } finally {
+                    node.recycle()
+                }
+            }
+            if (candidates.isNotEmpty()) break
+        }
+        return candidates.distinct()
     }
 
     /** Returns an owned root only while the originating selected browser still owns the screen. */
@@ -409,6 +451,9 @@ class RuptrAccessibilityService : AccessibilityService() {
             viewId.contains("location_bar") ||
             viewId.contains("toolbar_url") ||
             viewId.contains("url_view") ||
+            viewId.contains("omnibar") ||
+            viewId.contains("url_field") ||
+            viewId.contains("addressbar") ||
             viewId.endsWith("/url")
         ) return true
 
@@ -509,6 +554,14 @@ class RuptrAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+        )
+        /** Chromium family, Samsung Internet, Firefox/Focus, DuckDuckGo and Opera, in that order. */
+        private val KNOWN_ADDRESS_VIEW_IDS = listOf(
+            "url_bar",
+            "location_bar_edit_text",
+            "mozac_browser_toolbar_url_view",
+            "omnibarTextInput",
+            "url_field",
         )
         private const val MAX_NODES = 250
         private const val MAX_ADDRESS_CANDIDATES = 4
