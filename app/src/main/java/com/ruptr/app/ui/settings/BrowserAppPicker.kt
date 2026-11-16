@@ -64,7 +64,7 @@ fun BrowserAppPicker(
 
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("PROTECTED APPS", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+            Text("Protected apps", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
             Text(
                 text = "Choose the browsers and search apps RUPTR should protect. No package IDs needed.",
                 modifier = Modifier.padding(top = 4.dp),
@@ -95,7 +95,7 @@ fun BrowserAppPicker(
                 }
             }
             Spacer(Modifier.padding(top = 8.dp))
-            RuptrSecondaryButton(text = "CHOOSE APPS", onClick = { pickerOpen = true })
+            RuptrSecondaryButton(text = "Choose apps", onClick = { pickerOpen = true })
         }
     }
 
@@ -170,7 +170,7 @@ fun BrowserAppPicker(
             },
             dismissButton = {
                 Text(
-                    text = "CANCEL",
+                    text = "Cancel",
                     modifier = Modifier
                         .clickable { pickerOpen = false }
                         .padding(16.dp),

@@ -84,10 +84,9 @@ fun SpaceSelectorScreen(
         )
         Spacer(Modifier.height(18.dp))
         SpaceOption(
-            title = "OPEN SPACE",
+            title = "Open space",
             subtitle = "I can move my body",
-            detail = "Physical reset · push-ups or movement",
-            marker = "01",
+            detail = "Push-ups or movement, two minutes",
             icon = Icons.Filled.DirectionsWalk,
             accent = RuptrColor.Focus,
             selected = selected == SpaceType.OPEN,
@@ -95,10 +94,9 @@ fun SpaceSelectorScreen(
         )
         Spacer(Modifier.height(12.dp))
         SpaceOption(
-            title = "PRIVATE SPACE",
+            title = "Private space",
             subtitle = "I need a quiet reset",
-            detail = "Breath reset · meditation and grounding",
-            marker = "02",
+            detail = "Breathing and grounding, two minutes",
             icon = Icons.Filled.SelfImprovement,
             accent = RuptrColor.Meditation,
             selected = selected == SpaceType.CLOSED,
@@ -106,7 +104,7 @@ fun SpaceSelectorScreen(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            text = "THIS MOMENT DOES NOT DEFINE YOU.",
+            text = "This moment does not define you.",
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             color = RuptrColor.MutedText,
             style = MaterialTheme.typography.labelMedium,
@@ -123,7 +121,7 @@ private fun GoalReminder(goal: String) {
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
             Text(
-                text = "YOUR GOAL",
+                text = "Your goal",
                 color = RuptrColor.Fire,
                 style = MaterialTheme.typography.labelMedium,
             )
@@ -157,7 +155,7 @@ private fun UrgeHitHeader() {
                     modifier = Modifier.size(8.dp).background(RuptrColor.Win, CircleShape),
                 )
                 Text(
-                    text = "RUPTR IS HERE",
+                    text = "RUPTR is here",
                     modifier = Modifier.padding(start = 8.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelMedium,
@@ -207,8 +205,8 @@ private fun ResetAnchor() {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "PAUSE",
-                    color = Color.White,
+                    text = "Pause",
+                    color = RuptrColor.OnAccent,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -222,7 +220,6 @@ private fun SpaceOption(
     title: String,
     subtitle: String,
     detail: String,
-    marker: String,
     icon: ImageVector,
     accent: Color,
     selected: Boolean,
@@ -280,11 +277,6 @@ private fun SpaceOption(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Text(
-                text = marker,
-                color = accent,
-                style = MaterialTheme.typography.labelLarge,
-            )
         }
     }
 }

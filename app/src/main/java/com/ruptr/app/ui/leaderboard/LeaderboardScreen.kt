@@ -1,5 +1,6 @@
 package com.ruptr.app.ui.leaderboard
 
+import com.ruptr.app.ui.theme.RuptrColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -76,8 +77,8 @@ fun LeaderboardScreen(
 @Composable
 fun LeaderboardRow(rank: Int, entry: LeaderboardEntry) {
     val backgroundColor = if (entry.isCurrentUser) {
-        // A crimson/rose tint for the current user in a competitive leaderboard
-        Color(0xFFE57373).copy(alpha = 0.2f)
+        // A soft green tint marks your own row without turning the list into a contest.
+        RuptrColor.Fire.copy(alpha = 0.18f)
     } else {
         MaterialTheme.colorScheme.surfaceVariant
     }
@@ -109,10 +110,10 @@ fun LeaderboardRow(rank: Int, entry: LeaderboardEntry) {
             )
         }
         Text(
-            text = "🔥 ${entry.streak}",
+            text = "${entry.streak} days",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFD32F2F) // Crimson fire color
+            color = RuptrColor.Fire,
         )
     }
 }

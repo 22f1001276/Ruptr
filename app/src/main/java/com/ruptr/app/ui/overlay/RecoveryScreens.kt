@@ -51,7 +51,7 @@ object SecondInterventionCatalog {
                 SecondIntervention(
                     id = "call_friend",
                     kind = InterventionKind.CALL_FRIEND,
-                    title = "CALL ${plan.friendName.uppercase()}",
+                    title = "Call ${plan.friendName}",
                     detail = "A real voice can interrupt the loop. You only need to say: I need a quick reset.",
                 ),
             )
@@ -61,7 +61,7 @@ object SecondInterventionCatalog {
                 SecondIntervention(
                     id = "personal_reminder",
                     kind = InterventionKind.PERSONAL_REMINDER,
-                    title = "READ YOUR REMINDER",
+                    title = "Read your reminder",
                     detail = "Return to the words you wrote for this exact moment.",
                 ),
             )
@@ -70,7 +70,7 @@ object SecondInterventionCatalog {
             SecondIntervention(
                 id = "workout",
                 kind = InterventionKind.WORKOUT,
-                title = "10-MINUTE WORKOUT",
+                title = "10-minute workout",
                 detail = "Choose squats, push-ups, lunges, or a fast circuit. Change your physical state.",
                 durationSeconds = 10 * 60,
             ),
@@ -79,7 +79,7 @@ object SecondInterventionCatalog {
             SecondIntervention(
                 id = "walk",
                 kind = InterventionKind.WALK,
-                title = "5-MINUTE WALK",
+                title = "5-minute walk",
                 detail = "Leave the screen and walk with purpose. Notice five things around you.",
                 durationSeconds = 5 * 60,
             ),
@@ -88,7 +88,7 @@ object SecondInterventionCatalog {
             SecondIntervention(
                 id = "journal",
                 kind = InterventionKind.JOURNAL,
-                title = "2-MINUTE JOURNAL",
+                title = "2-minute journal",
                 detail = "Write: what am I feeling, what do I need, and what will help in the next ten minutes?",
                 durationSeconds = 2 * 60,
             ),
@@ -128,15 +128,15 @@ fun UrgeCheckInScreen(
             RecoveryGoalCard(plan.personalGoal)
         }
         Spacer(Modifier.height(32.dp))
-        StrengthOption("GONE", "I have space to choose what is next.", RuptrColor.Win) {
+        StrengthOption("Gone", "I have space to choose what is next.", RuptrColor.Win) {
             onResolved(UrgeStrength.GONE)
         }
         Spacer(Modifier.height(12.dp))
-        StrengthOption("WEAKER", "It is still there, but I am back in control.", RuptrColor.Focus) {
+        StrengthOption("Weaker", "It is still there, but I am back in control.", RuptrColor.Focus) {
             onResolved(UrgeStrength.WEAKER)
         }
         Spacer(Modifier.height(12.dp))
-        StrengthOption("STILL STRONG", "I need a different kind of support now.", RuptrColor.Warning, onStillStrong)
+        StrengthOption("Still strong", "I need a different kind of support now.", RuptrColor.Warning, onStillStrong)
     }
 }
 
@@ -204,7 +204,7 @@ fun SecondInterventionScreen(plan: SupportPlan, onChoose: (SecondIntervention) -
 private fun RecoveryGoalCard(goal: String) {
     RuptrCard {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text("WHAT YOU ARE BUILDING", color = RuptrColor.Fire, style = MaterialTheme.typography.labelMedium)
+            Text("What you are building", color = RuptrColor.Fire, style = MaterialTheme.typography.labelMedium)
             Text(
                 text = goal,
                 modifier = Modifier.padding(top = 4.dp),
@@ -276,24 +276,24 @@ fun InterventionScreen(
             InterventionKind.CALL_FRIEND -> {
                 Column {
                     RuptrPrimaryButton(
-                        text = "OPEN DIALER",
+                        text = "Open dialer",
                         onClick = {
                             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(plan.friendPhone)}")))
                         },
                     )
                     Spacer(Modifier.height(12.dp))
-                    RuptrSecondaryButton("I REACHED OUT", onComplete)
+                    RuptrSecondaryButton("I reached out", onComplete)
                 }
             }
-            InterventionKind.PERSONAL_REMINDER -> RuptrPrimaryButton("I'M READY TO CONTINUE", onComplete)
+            InterventionKind.PERSONAL_REMINDER -> RuptrPrimaryButton("I'm ready to continue", onComplete)
             else -> {
                 if (!started) {
-                    RuptrPrimaryButton("START INTERVENTION", onClick = { started = true })
+                    RuptrPrimaryButton("Start intervention", onClick = { started = true })
                 } else if (timeLeft == 0) {
-                    RuptrPrimaryButton("CHECK IN AGAIN", onClick = onComplete)
+                    RuptrPrimaryButton("Check in again", onClick = onComplete)
                 } else {
                     Text(
-                        text = "KEEP MOVING. THE URGE DOES NOT GET TO DECIDE THE NEXT MINUTE.",
+                        text = "Keep moving. The urge does not get to decide the next minute.",
                         color = RuptrColor.MutedText,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -331,14 +331,14 @@ fun SupportEscalationScreen(plan: SupportPlan, onFinish: () -> Unit) {
         Column {
             if (plan.hasTrustedFriend) {
                 RuptrPrimaryButton(
-                    text = "CALL ${plan.friendName.uppercase()}",
+                    text = "Call ${plan.friendName}",
                     onClick = {
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(plan.friendPhone)}")))
                     },
                 )
                 Spacer(Modifier.height(12.dp))
             }
-            RuptrSecondaryButton("RETURN TO RUPTR", onFinish)
+            RuptrSecondaryButton("Return to RUPTR", onFinish)
         }
     }
 }

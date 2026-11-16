@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,15 +33,34 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ruptr.app.ui.theme.RuptrColor
 
-val RuptrCardShape = RoundedCornerShape(18.dp)
+val RuptrCardShape = RoundedCornerShape(22.dp)
+
+/** Buttons are full pills: the softest shape for the thing a thumb reaches for under stress. */
+private val RuptrButtonShape = RoundedCornerShape(50)
+
+private val KEEP_UPPERCASE = setOf("RUPTR", "DNS", "VPN", "PM", "AM", "OK")
+private val WORD = Regex("[A-Za-z]+")
+
+/**
+ * Shouted labels raise the temperature of a screen that exists to lower it. Text written in all
+ * capitals is shown in sentence case; anything already mixed-case is left exactly as written.
+ */
+fun String.calmCase(): String {
+    if (any(Char::isLowerCase) || none(Char::isUpperCase)) return this
+    val lowered = WORD.replace(this) { match ->
+        if (match.value in KEEP_UPPERCASE) match.value else match.value.lowercase()
+    }
+    val first = lowered.indexOfFirst(Char::isLetter)
+    return if (first < 0) lowered else lowered.replaceRange(first, first + 1, lowered[first].uppercase())
+}
 
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
+        text = text.calmCase(),
         modifier = modifier,
         color = RuptrColor.MutedText,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 
@@ -48,8 +69,8 @@ fun FireRule(modifier: Modifier = Modifier, width: Dp = 40.dp) {
     Box(
         modifier = modifier
             .width(width)
-            .height(2.dp)
-            .background(RuptrColor.Fire),
+            .height(3.dp)
+            .background(RuptrColor.Fire, RoundedCornerShape(50)),
     )
 }
 
@@ -67,19 +88,44 @@ fun RuptrPrimaryButton(
             .fillMaxWidth()
             .height(height),
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = RuptrButtonShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = RuptrColor.PrimaryButton,
             contentColor = RuptrColor.OnPrimaryButton,
-            disabledContainerColor = RuptrColor.Dim,
+            disabledContainerColor = RuptrColor.Raised,
             disabledContentColor = RuptrColor.MutedText,
         ),
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
+            text = text.calmCase(),
+            style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/**
+ * The one warm button in the app. It is reserved for "I feel an urge", so the color that marks
+ * earned progress is also the color of asking for help.
+ */
+@Composable
+fun RuptrUrgeButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(60.dp),
+        shape = RuptrButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = RuptrColor.Sun,
+            contentColor = RuptrColor.OnSun,
+        ),
+    ) {
+        Text(text = text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     }
 }
 
@@ -93,23 +139,24 @@ fun RuptrSecondaryButton(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
+            .clip(RuptrButtonShape)
+            .clickable(onClick = onClick),
         color = RuptrColor.Raised,
         contentColor = RuptrColor.PrimaryText,
-        border = BorderStroke(1.dp, RuptrColor.Dim),
-        shape = RoundedCornerShape(16.dp),
+        shape = RuptrButtonShape,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(text = text, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = text.calmCase(),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
 
+/** Cards separate from the page by tone alone; no outline, so a screen of them stays quiet. */
 @Composable
 fun RuptrCard(
     modifier: Modifier = Modifier,
@@ -119,14 +166,13 @@ fun RuptrCard(
     val clickModifier = if (onClick == null) {
         Modifier
     } else {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clip(RuptrCardShape).clickable(onClick = onClick)
     }
     Surface(
         modifier = modifier.then(clickModifier),
         color = RuptrColor.Surface,
         contentColor = RuptrColor.PrimaryText,
         shape = RuptrCardShape,
-        border = BorderStroke(1.dp, RuptrColor.Dim),
     ) {
         content()
     }
@@ -136,14 +182,14 @@ fun RuptrCard(
 fun ProtectionChip(letter: String, isActive: Boolean) {
     Box(
         modifier = Modifier
-            .height(24.dp)
-            .defaultMinSize(minWidth = 24.dp)
-            .background(if (isActive) RuptrColor.Win else RuptrColor.Fail, RoundedCornerShape(2.dp)),
+            .size(26.dp)
+            .background(if (isActive) RuptrColor.Win else RuptrColor.Raised, CircleShape)
+            .then(if (isActive) Modifier else Modifier.border(1.5.dp, RuptrColor.Warning, CircleShape)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = letter,
-            color = Color.White,
+            color = if (isActive) RuptrColor.OnAccent else RuptrColor.Warning,
             style = MaterialTheme.typography.labelMedium,
         )
     }
@@ -154,8 +200,7 @@ fun StatusDot(isActive: Boolean, inactiveColor: Color? = null) {
     val color = if (isActive) RuptrColor.Win else inactiveColor ?: RuptrColor.Fail
     Box(
         modifier = Modifier
-            .height(8.dp)
-            .defaultMinSize(minWidth = 8.dp)
-            .background(color, RoundedCornerShape(50)),
+            .size(10.dp)
+            .background(color, CircleShape),
     )
 }

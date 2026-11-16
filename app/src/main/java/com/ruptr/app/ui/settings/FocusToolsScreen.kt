@@ -1,5 +1,8 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,9 +47,9 @@ fun FocusToolsScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("<", color = RuptrColor.Fire, style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = RuptrColor.Fire)
                 Text(
-                    "BACK TO SETTINGS",
+                    "Back to settings",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -61,7 +64,7 @@ fun FocusToolsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Text("FOCUS TOOLS", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
+            Text("Focus tools", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
             FireRule(Modifier.padding(top = 12.dp), width = 32.dp)
             Spacer(Modifier.height(28.dp))
             
@@ -74,12 +77,12 @@ fun FocusToolsScreen(
             )
             Spacer(Modifier.height(12.dp))
             RuptrPrimaryButton(
-                text = "ADD PANIC BUTTON TO HOME SCREEN",
+                text = "Add panic button to home screen",
                 onClick = {
                     panicWidgetMessage = if (onAddPanicWidget()) {
-                        "ANDROID IS READY TO ADD YOUR PANIC BUTTON"
+                        "Android is ready to add your panic button"
                     } else {
-                        "LONG-PRESS YOUR HOME SCREEN, THEN ADD THE RUPTR PANIC RESET WIDGET"
+                        "Long-press your home screen, then add the RUPTR panic reset widget"
                     }
                 },
             )
@@ -104,7 +107,7 @@ fun FocusToolsScreen(
             RuptrCard {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = if (blockModeEnabled) "BLOCK MODE IS ON" else "BLOCK MODE IS OFF",
+                        text = if (blockModeEnabled) "Block mode is on" else "Block mode is off",
                         color = if (blockModeEnabled) RuptrColor.Win else RuptrColor.MutedText,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -115,16 +118,16 @@ fun FocusToolsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     RuptrPrimaryButton(
-                        text = if (blockModeEnabled) "TURN BLOCK MODE OFF" else "TURN BLOCK MODE ON",
+                        text = if (blockModeEnabled) "Turn block mode off" else "Turn block mode on",
                         modifier = Modifier.padding(top = 14.dp),
                         onClick = {
                             if (!blockModeEnabled && !accessibilityActive) {
-                                savedMessage = "ENABLE THE ACCESSIBILITY DETECTOR BEFORE TURNING ON BLOCK MODE"
+                                savedMessage = "Enable the accessibility detector before turning on block mode"
                                 onOpenAccessibilitySettings()
                             } else {
                                 blockModeEnabled = !blockModeEnabled
                                 BlockModePreferences.setEnabled(context, blockModeEnabled)
-                                savedMessage = if (blockModeEnabled) "BLOCK MODE IS ACTIVE" else "BLOCK MODE IS OFF"
+                                savedMessage = if (blockModeEnabled) "Block mode is active" else "Block mode is off"
                             }
                         },
                     )
@@ -144,7 +147,7 @@ fun FocusToolsScreen(
                 onSelectionChanged = { packages ->
                     BlockModePreferences.saveWhitelistedPackages(context, packages)
                     whitelistedPackages = BlockModePreferences.whitelistedPackages(context).sorted()
-                    savedMessage = "ALLOWED APPS SAVED"
+                    savedMessage = "Allowed apps saved"
                 },
             )
             Spacer(Modifier.height(24.dp))

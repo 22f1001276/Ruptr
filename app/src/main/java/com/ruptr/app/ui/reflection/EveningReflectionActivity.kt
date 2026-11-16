@@ -129,7 +129,7 @@ private fun ReflectionAlreadyLoggedScreen(
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
-        RuptrSecondaryButton(text = "CLOSE", onClick = onFinish)
+        RuptrSecondaryButton(text = "Close", onClick = onFinish)
     }
 }
 
@@ -175,7 +175,7 @@ private fun EveningReflectionScreen(
             }
             Spacer(Modifier.height(28.dp))
             ReflectionChoice(
-                title = "NO URGES TODAY",
+                title = "No urges today",
                 detail = "A peaceful day. Continue the streak.",
                 color = RuptrColor.Win,
                 enabled = signals.canReportPeaceful && !saving,
@@ -183,7 +183,7 @@ private fun EveningReflectionScreen(
             )
             Spacer(Modifier.height(12.dp))
             ReflectionChoice(
-                title = "HAD URGES, BUT OVERCAME THEM",
+                title = "Had urges, but overcame them",
                 detail = "You noticed the pull and made a healthier next choice.",
                 color = RuptrColor.Warning,
                 enabled = !signals.hasRelapseEvidence && !saving,
@@ -191,15 +191,15 @@ private fun EveningReflectionScreen(
             )
             Spacer(Modifier.height(12.dp))
             ReflectionChoice(
-                title = "I RELAPSED TODAY",
+                title = "I relapsed today",
                 detail = "End the streak with honesty. Tomorrow remains a fresh start.",
-                color = RuptrColor.Fail,
+                color = RuptrColor.Reset,
                 enabled = !saving,
                 onClick = { onSelect(DailyReflectionOutcome.RELAPSE) },
             )
         }
         RuptrSecondaryButton(
-            text = if (saving) "SAVING REFLECTION" else "NOT TONIGHT",
+            text = if (saving) "Saving reflection" else "Not tonight",
             onClick = onNotTonight,
         )
     }

@@ -96,11 +96,11 @@ fun UninstallReflectionScreen(
         }
         Spacer(Modifier.weight(1f))
         RuptrPrimaryButton(
-            text = "OPEN ANDROID APP SETTINGS",
+            text = "Open Android app settings",
             enabled = canContinue,
             onClick = onOpenAndroidAppSettings,
         )
         Spacer(Modifier.height(12.dp))
-        RuptrSecondaryButton("KEEP RUPTR", onBack)
+        RuptrSecondaryButton("Keep RUPTR", onBack)
     }
 }

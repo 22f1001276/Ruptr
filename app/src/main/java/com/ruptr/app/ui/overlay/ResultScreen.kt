@@ -63,7 +63,7 @@ fun ResultScreen(onWin: () -> Unit, onFail: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(24.dp))
-        RuptrPrimaryButton(text = "✓  I WON", onClick = onWin, height = 64.dp)
+        RuptrPrimaryButton(text = "✓  I won", onClick = onWin, height = 64.dp)
         Spacer(Modifier.height(12.dp))
         RuptrSecondaryButton(text = "×  I gave in", onClick = onFail)
     }

@@ -1,5 +1,8 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -73,9 +76,9 @@ fun ProtectionSettingsScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("<", color = RuptrColor.Fire, style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = RuptrColor.Fire)
                 Text(
-                    "BACK TO SETTINGS",
+                    "Back to settings",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -89,7 +92,7 @@ fun ProtectionSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Text("PROTECTION", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
+            Text("Protection", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
             FireRule(Modifier.padding(top = 12.dp), width = 32.dp)
             Spacer(Modifier.height(28.dp))
             
@@ -134,23 +137,23 @@ fun ProtectionSettingsScreen(
             Spacer(Modifier.height(16.dp))
             
             RuptrPrimaryButton(
-                text = if (coordinatorActive) "COORDINATOR RUNNING" else "START PROTECTION COORDINATOR",
+                text = if (coordinatorActive) "Coordinator running" else "Start protection coordinator",
                 enabled = !coordinatorActive,
                 onClick = onStartCoordinator,
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = if (accessibilityActive) "ACCESSIBILITY DETECTOR: ACTIVE" else "ENABLE ACCESSIBILITY DETECTOR",
+                text = if (accessibilityActive) "Accessibility detector: active" else "Enable accessibility detector",
                 onClick = onOpenAccessibilitySettings,
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = if (vpnRunning) "STOP DNS SHIELD" else "ENABLE DNS SHIELD",
+                text = if (vpnRunning) "Stop DNS Shield" else "Enable DNS Shield",
                 onClick = { if (vpnRunning) confirmingStop = true else onToggleVpn() },
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = "KEEP VPN ON AFTER RESTART",
+                text = "Keep VPN on after restart",
                 onClick = onOpenAlwaysOnVpnSettings,
             )
             Text(
@@ -161,7 +164,7 @@ fun ProtectionSettingsScreen(
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = if (idleProtectionActive) "IDLE PROTECTION: ON" else "KEEP RUPTR READY WHEN IDLE",
+                text = if (idleProtectionActive) "Idle protection: on" else "Keep RUPTR ready when idle",
                 onClick = onRequestIdleProtection,
             )
             Text(
@@ -172,7 +175,7 @@ fun ProtectionSettingsScreen(
             )
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = if (safeSearchEnabled) "SEARCH GUARD: ON" else "SEARCH GUARD: OFF",
+                text = if (safeSearchEnabled) "Search Guard: on" else "Search Guard: off",
                 onClick = onToggleSafeSearch,
             )
             Spacer(Modifier.height(24.dp))
@@ -196,13 +199,13 @@ fun LayerCard(marker: String, title: String, detail: String, isActive: Boolean) 
                 style = MaterialTheme.typography.titleLarge,
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title.uppercase(), color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+                Text(text = title, color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
                 Text(text = detail, color = RuptrColor.MutedText, style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.End) {
                 StatusDot(isActive = isActive)
                 Text(
-                    text = if (isActive) "ACTIVE" else "OFF",
+                    text = if (isActive) "Active" else "Off",
                     modifier = Modifier.padding(top = 4.dp),
                     color = if (isActive) RuptrColor.Win else RuptrColor.Fail,
                     style = MaterialTheme.typography.labelMedium,
@@ -224,7 +227,7 @@ fun DnsShieldStatusCard(status: DnsShieldStatus) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "DNS NETWORK PATH",
+                    text = "DNS network path",
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -248,11 +251,11 @@ fun DnsShieldStatusCard(status: DnsShieldStatus) {
                 )
                 Text(
                     text = when (status.state) {
-                        DnsShieldConnectionState.ACTIVE -> "ACTIVE"
-                        DnsShieldConnectionState.WAITING_FOR_NETWORK -> "WAITING"
-                        DnsShieldConnectionState.STARTING -> "STARTING"
-                        DnsShieldConnectionState.OFF -> "OFF"
-                        DnsShieldConnectionState.ERROR -> "RETRY"
+                        DnsShieldConnectionState.ACTIVE -> "Active"
+                        DnsShieldConnectionState.WAITING_FOR_NETWORK -> "Waiting"
+                        DnsShieldConnectionState.STARTING -> "Starting"
+                        DnsShieldConnectionState.OFF -> "Off"
+                        DnsShieldConnectionState.ERROR -> "Retry"
                     },
                     modifier = Modifier.padding(top = 4.dp),
                     color = if (isActive) RuptrColor.Win else RuptrColor.MutedText,

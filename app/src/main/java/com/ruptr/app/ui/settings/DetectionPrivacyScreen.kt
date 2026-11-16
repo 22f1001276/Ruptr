@@ -1,5 +1,8 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -49,9 +52,9 @@ fun DetectionPrivacyScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("<", color = RuptrColor.Fire, style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = RuptrColor.Fire)
                 Text(
-                    "BACK TO SETTINGS",
+                    "Back to settings",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -66,7 +69,7 @@ fun DetectionPrivacyScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Text("DETECTION & PRIVACY", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
+            Text("Detection & privacy", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
             FireRule(Modifier.padding(top = 12.dp), width = 32.dp)
             Spacer(Modifier.height(28.dp))
             
@@ -87,7 +90,7 @@ fun DetectionPrivacyScreen(
                 onSelectionChanged = { packages ->
                     ProtectionPreferences.saveMonitoredPackages(context, packages)
                     monitoredPackages = ProtectionPreferences.monitoredPackages(context).sorted()
-                    savedMessage = "PROTECTED APPS SAVED"
+                    savedMessage = "Protected apps saved"
                 },
             )
             Spacer(Modifier.height(12.dp))
@@ -95,7 +98,7 @@ fun DetectionPrivacyScreen(
                 title = "Blocked websites",
                 helper = "Add a website you personally want RUPTR to block. Paste a domain or full URL; subdomains are covered too.",
                 fieldLabel = "Website or URL",
-                addLabel = "ADD WEBSITE",
+                addLabel = "Add website",
                 tokens = blockedDomains,
                 minimumTokens = 0,
                 normalize = BlocklistManager::normalizeDomainInput,
@@ -103,13 +106,13 @@ fun DetectionPrivacyScreen(
                     val updated = (blockedDomains + domain).distinct().sorted()
                     ProtectionPreferences.saveBlockedDomains(context, updated.toSet())
                     blockedDomains = updated
-                    savedMessage = "PERSONAL WEBSITE BLOCK SAVED"
+                    savedMessage = "Personal website block saved"
                 },
                 onRemove = { domain ->
                     val updated = blockedDomains - domain
                     ProtectionPreferences.saveBlockedDomains(context, updated.toSet())
                     blockedDomains = ProtectionPreferences.blockedDomains(context).sorted()
-                    savedMessage = "PERSONAL WEBSITE BLOCK SAVED"
+                    savedMessage = "Personal website block saved"
                 },
             )
             Spacer(Modifier.height(12.dp))
@@ -117,7 +120,7 @@ fun DetectionPrivacyScreen(
                 title = "Keyword triggers",
                 helper = "RUPTR looks for these words in visible text from monitored browsers.",
                 fieldLabel = "Keyword or phrase",
-                addLabel = "ADD KEYWORD",
+                addLabel = "Add keyword",
                 tokens = blockedKeywords,
                 minimumTokens = 1,
                 normalize = ::normalizeKeyword,
@@ -125,13 +128,13 @@ fun DetectionPrivacyScreen(
                     val updated = (blockedKeywords + keyword).distinct().sorted()
                     ProtectionPreferences.saveBlockedKeywords(context, updated.toSet())
                     blockedKeywords = updated
-                    savedMessage = "KEYWORD LIST SAVED"
+                    savedMessage = "Keyword list saved"
                 },
                 onRemove = { keyword ->
                     val updated = blockedKeywords - keyword
                     ProtectionPreferences.saveBlockedKeywords(context, updated.toSet())
                     blockedKeywords = ProtectionPreferences.blockedKeywords(context).sorted()
-                    savedMessage = "KEYWORD LIST SAVED"
+                    savedMessage = "Keyword list saved"
                 },
             )
             if (savedMessage.isNotBlank()) {
@@ -144,13 +147,13 @@ fun DetectionPrivacyScreen(
             }
             Spacer(Modifier.height(12.dp))
             RuptrSecondaryButton(
-                text = "RESTORE DEFAULT DETECTION RULES",
+                text = "Restore default detection rules",
                 onClick = {
                     ProtectionPreferences.restoreDefaults(context)
                     monitoredPackages = ProtectionPreferences.monitoredPackages(context).sorted()
                     blockedKeywords = ProtectionPreferences.blockedKeywords(context).sorted()
                     blockedDomains = ProtectionPreferences.blockedDomains(context).sorted()
-                    savedMessage = "DEFAULT RULES RESTORED"
+                    savedMessage = "Default rules restored"
                 },
             )
             Spacer(Modifier.height(24.dp))
@@ -163,7 +166,7 @@ private fun CommunityBlocklistCard() {
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "COMMUNITY ADULT-DOMAIN LISTS",
+                text = "Community adult-domain lists",
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -182,7 +185,7 @@ private fun OnDeviceModelCard() {
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "ON-DEVICE QUERY-RISK MODEL",
+                text = "On-device query-risk model",
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -219,7 +222,7 @@ private fun DetectionRuleEditor(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = title.uppercase(), color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+                Text(text = title, color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
                 Text(text = "${tokens.size} ACTIVE", color = RuptrColor.Fire, style = MaterialTheme.typography.labelMedium)
             }
             Text(

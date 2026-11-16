@@ -61,13 +61,13 @@ class BlockModeActivity : ComponentActivity() {
                     }
                     Column {
                         RuptrPrimaryButton(
-                            text = "RETURN HOME",
+                            text = "Return home",
                             modifier = Modifier.fillMaxWidth(),
                             onClick = ::returnHome,
                         )
                         Spacer(Modifier.height(12.dp))
                         RuptrSecondaryButton(
-                            text = "OPEN RUPTR",
+                            text = "Open RUPTR",
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 startActivity(Intent(this@BlockModeActivity, MainActivity::class.java))

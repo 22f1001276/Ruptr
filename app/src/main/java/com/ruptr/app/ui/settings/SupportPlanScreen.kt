@@ -1,5 +1,8 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,9 +38,9 @@ fun SupportPlanScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("<", color = RuptrColor.Fire, style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = RuptrColor.Fire)
                 Text(
-                    "BACK TO SETTINGS",
+                    "Back to settings",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -52,7 +55,7 @@ fun SupportPlanScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Text("PERSONAL SUPPORT", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
+            Text("Personal support", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
             FireRule(Modifier.padding(top = 12.dp), width = 32.dp)
             Spacer(Modifier.height(28.dp))
             
@@ -68,7 +71,7 @@ fun SupportPlanScreen(
                 plan = RecoveryPreferences.supportPlan(context),
                 onSave = { plan ->
                     RecoveryPreferences.saveSupportPlan(context, plan)
-                    savedMessage = "SUPPORT PLAN SAVED"
+                    savedMessage = "Support plan saved"
                 },
             )
             if (savedMessage.isNotBlank()) {
@@ -93,7 +96,7 @@ private fun SupportPlanEditor(plan: SupportPlan, onSave: (SupportPlan) -> Unit) 
 
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("YOUR GOAL", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+            Text("Your goal", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
             Text(
                 text = "Optional. This appears during an Urge Hit and before a second intervention.",
                 modifier = Modifier.padding(top = 4.dp),
@@ -109,7 +112,7 @@ private fun SupportPlanEditor(plan: SupportPlan, onSave: (SupportPlan) -> Unit) 
                 colors = supportFieldColors(),
             )
             Text(
-                text = "TRUSTED FRIEND",
+                text = "Trusted friend",
                 modifier = Modifier.padding(top = 18.dp),
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.labelLarge,
@@ -137,7 +140,7 @@ private fun SupportPlanEditor(plan: SupportPlan, onSave: (SupportPlan) -> Unit) 
                 colors = supportFieldColors(),
             )
             Text(
-                text = "YOUR REMINDER",
+                text = "Your reminder",
                 modifier = Modifier.padding(top = 18.dp),
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.labelLarge,
@@ -168,7 +171,7 @@ private fun SupportPlanEditor(plan: SupportPlan, onSave: (SupportPlan) -> Unit) 
                     contentColor = RuptrColor.OnPrimaryButton,
                 ),
             ) {
-                Text("SAVE SUPPORT PLAN", style = MaterialTheme.typography.labelLarge)
+                Text("Save support plan", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

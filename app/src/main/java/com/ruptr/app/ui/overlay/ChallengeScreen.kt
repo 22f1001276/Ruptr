@@ -155,7 +155,7 @@ fun ChallengeScreen(task: ChallengeTask, onTimerComplete: () -> Unit) {
             Spacer(Modifier.weight(1f))
             if (!started) {
                 RuptrPrimaryButton(
-                    text = "START RESET",
+                    text = "Start reset",
                     onClick = {
                         completionDispatched = false
                         nowMillis = System.currentTimeMillis()
@@ -164,7 +164,7 @@ fun ChallengeScreen(task: ChallengeTask, onTimerComplete: () -> Unit) {
                 )
             } else {
                 Text(
-                    text = "STAY WITH THE NEXT HEALTHY ACTION.",
+                    text = "Stay with the next healthy action.",
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 14.dp),
@@ -177,7 +177,7 @@ fun ChallengeScreen(task: ChallengeTask, onTimerComplete: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(androidx.compose.ui.graphics.Color.White),
+                    .background(RuptrColor.Sun.copy(alpha = 0.35f)),
             )
         }
     }
@@ -237,7 +237,7 @@ private fun MovementRepGoal(targetReps: Int, isRunning: Boolean) {
             ) {
                 Column {
                     Text(
-                        text = "MOVEMENT COUNTER",
+                        text = "Movement counter",
                         color = RuptrColor.PrimaryText,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -282,7 +282,7 @@ private fun MovementRepGoal(targetReps: Int, isRunning: Boolean) {
                     disabledContentColor = RuptrColor.MutedText,
                 ),
             ) {
-                Text("ADD ONE", style = MaterialTheme.typography.labelMedium)
+                Text("Add one", style = MaterialTheme.typography.labelMedium)
             }
         }
     }

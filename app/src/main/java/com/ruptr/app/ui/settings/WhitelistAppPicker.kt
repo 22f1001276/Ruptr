@@ -52,7 +52,7 @@ fun WhitelistAppPicker(
 
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("ALLOWED APPS", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+            Text("Allowed apps", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
             Text(
                 text = "${selectedPackages.size} selected. Phone, messages, essential Android UI, and RUPTR remain reachable.",
                 modifier = Modifier.padding(top = 4.dp),
@@ -60,7 +60,7 @@ fun WhitelistAppPicker(
                 style = MaterialTheme.typography.bodyMedium,
             )
             RuptrSecondaryButton(
-                text = "CHOOSE ALLOWED APPS",
+                text = "Choose allowed apps",
                 modifier = Modifier.padding(top = 12.dp),
                 onClick = { pickerOpen = true },
             )
@@ -138,7 +138,7 @@ fun WhitelistAppPicker(
             },
             dismissButton = {
                 Text(
-                    text = "CANCEL",
+                    text = "Cancel",
                     modifier = Modifier
                         .clickable { pickerOpen = false }
                         .padding(16.dp),

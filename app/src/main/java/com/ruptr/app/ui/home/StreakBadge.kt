@@ -26,4 +26,17 @@ object StreakBadges {
     val ANCHOR = StreakBadge("ANCHOR", 30, "A month of steady choices.", GrowthStage.YOUNG_TREE)
     val VANGUARD = StreakBadge("VANGUARD", 50, "You are protecting the life you are building.", GrowthStage.STRONG_TREE)
     val SUMMIT = StreakBadge("SUMMIT", 100, "100+ days of showing up for yourself.", GrowthStage.CANOPY)
+
+    private val ladder = listOf(SEED, SPARK, FORGE, ANCHOR, VANGUARD, SUMMIT)
+
+    /** The next badge still ahead of this streak, or null once the last one is earned. */
+    fun nextAfter(days: Int): StreakBadge? = ladder.firstOrNull { it.thresholdDays > days }
+
+    /** How far the streak has travelled from its current badge toward the next one, 0..1. */
+    fun progressToNext(days: Int): Float {
+        val current = earnedFor(days) ?: SEED
+        val next = nextAfter(days) ?: return 1f
+        val span = (next.thresholdDays - current.thresholdDays).coerceAtLeast(1)
+        return ((days - current.thresholdDays).toFloat() / span).coerceIn(0f, 1f)
+    }
 }

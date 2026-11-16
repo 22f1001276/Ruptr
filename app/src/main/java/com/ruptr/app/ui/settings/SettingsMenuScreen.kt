@@ -1,5 +1,6 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,13 +38,13 @@ fun SettingsMenuScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "<",
-                    color = RuptrColor.Fire,
-                    style = MaterialTheme.typography.titleLarge,
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    tint = RuptrColor.Fire,
                 )
                 Text(
-                    text = "BACK TO DASHBOARD",
+                    text = "Back to dashboard",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -59,7 +60,7 @@ fun SettingsMenuScreen(
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
             Text(
-                text = "SETTINGS",
+                text = "Settings",
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.headlineLarge,
             )
@@ -114,7 +115,7 @@ private fun SettingsMenuItem(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title.uppercase(),
+                    text = title,
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.titleMedium,
                 )

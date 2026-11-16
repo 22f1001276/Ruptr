@@ -31,7 +31,7 @@ fun StreakResetScreen(onStartAgain: () -> Unit) {
     ) {
         Text(
             text = "STREAK RESET\nTO 0",
-            color = RuptrColor.Fail,
+            color = RuptrColor.Reset,
             style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center,
         )
@@ -50,6 +50,6 @@ fun StreakResetScreen(onStartAgain: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(40.dp))
-        RuptrPrimaryButton(text = "START AGAIN →", onClick = onStartAgain)
+        RuptrPrimaryButton(text = "Start again", onClick = onStartAgain)
     }
 }

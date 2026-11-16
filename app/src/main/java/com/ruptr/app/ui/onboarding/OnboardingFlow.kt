@@ -88,7 +88,7 @@ fun RuptrSplash() {
                 style = MaterialTheme.typography.displayMedium,
             )
             Text(
-                text = "RUPTURE THE LOOP",
+                text = "Rupture the loop",
                 modifier = Modifier.padding(top = 6.dp),
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.labelLarge,
@@ -121,7 +121,7 @@ fun OnboardingFlow(
         OnboardingPage.PROBLEM -> OnboardingLayout(
             step = "01 / 04",
             title = "WHY BLOCKERS\nFAIL YOU",
-            actionLabel = "CONTINUE",
+            actionLabel = "Continue",
             onAction = { pageName = OnboardingPage.METHOD.name },
         ) {
             Text(
@@ -130,9 +130,9 @@ fun OnboardingFlow(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(28.dp))
-            FrictionCard("GENERIC BLOCKERS", "They can interrupt harmless browsing or miss the moment that matters.")
+            FrictionCard("Generic blockers", "They can interrupt harmless browsing or miss the moment that matters.")
             Spacer(Modifier.height(10.dp))
-            FrictionCard("SCREEN LIMITS", "I can disable this.")
+            FrictionCard("Screen limits", "I can disable this.")
             Spacer(Modifier.height(10.dp))
             FrictionCard(
                 title = "RUPTR",
@@ -144,7 +144,7 @@ fun OnboardingFlow(
         OnboardingPage.METHOD -> OnboardingLayout(
             step = "02 / 04",
             title = "HOW RUPTR\nWORKS",
-            actionLabel = "MAKE IT PERSONAL",
+            actionLabel = "Make it personal",
             onAction = { pageName = OnboardingPage.GOAL.name },
         ) {
             Text(
@@ -153,16 +153,16 @@ fun OnboardingFlow(
                 style = MaterialTheme.typography.bodyLarge,
             )
             Spacer(Modifier.height(28.dp))
-            TimelineStep("1", "TRIGGER DETECTED", "A browser match raises the interruption; DNS blocks quietly.")
-            TimelineStep("2", "PICK YOUR SPACE", "Open room or closed space sets the challenge context.")
-            TimelineStep("3", "TWO MINUTES", "A physical or mental reset breaks the momentum.")
-            TimelineStep("4", "LOG THE RESULT", "A win or reset becomes useful data, not a verdict.", isLast = true)
+            TimelineStep("1", "Trigger detected", "A browser match raises the interruption; DNS blocks quietly.")
+            TimelineStep("2", "Pick your space", "Open room or closed space sets the challenge context.")
+            TimelineStep("3", "Two minutes", "A physical or mental reset breaks the momentum.")
+            TimelineStep("4", "Log the result", "A win or reset becomes useful data, not a verdict.", isLast = true)
         }
 
         OnboardingPage.GOAL -> OnboardingLayout(
             step = "03 / 04",
             title = "WHAT ARE YOU\nBUILDING TOWARD?",
-            actionLabel = if (personalGoal.isBlank()) "SKIP FOR NOW" else "SAVE GOAL",
+            actionLabel = if (personalGoal.isBlank()) "Skip for now" else "Save goal",
             onAction = {
                 onSaveGoal(personalGoal)
                 pageName = OnboardingPage.SETUP.name
@@ -211,11 +211,11 @@ fun OnboardingFlow(
                 step = "04 / 04",
                 title = "BUILD YOUR\nSHIELD",
                 actionLabel = when {
-                    setupComplete -> "ENTER RUPTR"
-                    setupNeedsVpnRetry -> "RETRY VPN PERMISSION"
-                    setupWaitingForNetwork -> "RETRY DNS SHIELD"
-                    setupRequested -> "CONTINUE IN ANDROID SETTINGS"
-                    else -> "ENABLE ALL PROTECTION"
+                    setupComplete -> "Enter RUPTR"
+                    setupNeedsVpnRetry -> "Retry VPN permission"
+                    setupWaitingForNetwork -> "Retry DNS Shield"
+                    setupRequested -> "Continue in Android settings"
+                    else -> "Enable all protection"
                 },
                 actionLoading = verifyingProtection,
                 onAction = when {
@@ -263,32 +263,32 @@ fun OnboardingFlow(
             Spacer(Modifier.height(20.dp))
             SetupCard(
                 number = "1",
-                title = "PROTECTION COORDINATOR",
+                title = "Protection coordinator",
                 detail = "Keeps RUPTR's visible protection notification available for interruptions.",
                 isActive = coordinatorActive,
-                actionLabel = if (coordinatorActive) "COORDINATOR RUNNING" else "START COORDINATOR",
+                actionLabel = if (coordinatorActive) "Coordinator running" else "Start coordinator",
                 onAction = onStartCoordinator,
             )
             Spacer(Modifier.height(10.dp))
             SetupCard(
                 number = "2",
-                title = "BROWSER DETECTOR",
+                title = "Browser detector",
                 detail = "Checks selected browsers as an explicit search is entered. No page text is stored.",
                 isActive = accessibilityActive,
-                actionLabel = if (accessibilityActive) "MANAGE ACCESS" else "ENABLE DETECTOR",
+                actionLabel = if (accessibilityActive) "Manage access" else "Enable detector",
                 onAction = onOpenAccessibilitySettings,
             )
             Spacer(Modifier.height(10.dp))
             SetupCard(
                 number = "3",
-                title = "DNS SHIELD",
+                title = "DNS Shield",
                 detail = "Connects the IPv4 and IPv6 DNS layer to the active network. Your normal traffic stays on its current network.",
                 isActive = dnsShieldReady,
                 actionLabel = when {
-                    vpnActive -> "DNS SHIELD ACTIVE"
-                    dnsShieldReady -> "DNS SHIELD READY"
-                    dnsShieldWaitingForNetwork -> "RETRY DNS SHIELD"
-                    else -> "ENABLE DNS SHIELD"
+                    vpnActive -> "DNS Shield active"
+                    dnsShieldReady -> "DNS Shield ready"
+                    dnsShieldWaitingForNetwork -> "Retry DNS Shield"
+                    else -> "Enable DNS Shield"
                 },
                 actionEnabled = !dnsShieldReady,
                 onAction = onToggleVpn,
@@ -341,7 +341,7 @@ private fun OnboardingLayout(
                             strokeWidth = 2.dp,
                         )
                         Text(
-                            text = "VERIFYING PROTECTION",
+                            text = "Verifying protection",
                             modifier = Modifier.padding(start = 10.dp),
                             style = MaterialTheme.typography.labelLarge,
                         )
@@ -406,7 +406,7 @@ private fun SetupVerificationCard() {
             )
             Column(modifier = Modifier.padding(start = 14.dp)) {
                 Text(
-                    text = "PERMISSION CONFIRMED",
+                    text = "Permission confirmed",
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
                 )

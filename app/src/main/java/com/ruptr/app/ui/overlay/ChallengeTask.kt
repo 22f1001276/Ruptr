@@ -17,7 +17,7 @@ object ChallengeCatalog {
     fun taskFor(space: SpaceType): ChallengeTask = when (space) {
         SpaceType.OPEN -> ChallengeTask(
             id = "open_push_through",
-            name = "PUSH THROUGH",
+            name = "Push through",
             type = "PHYSICAL",
             goal = "20 controlled push-ups",
             motivation = "You are not your urge. Keep one promise to yourself for the next two minutes.",
@@ -27,7 +27,7 @@ object ChallengeCatalog {
         )
         SpaceType.CLOSED -> ChallengeTask(
             id = "closed_breath_reset",
-            name = "BREATH RESET",
+            name = "Breath reset",
             type = "MENTAL",
             goal = "Twelve steady breaths",
             motivation = "An urge is a wave, not an instruction. You can let it pass without following it.",

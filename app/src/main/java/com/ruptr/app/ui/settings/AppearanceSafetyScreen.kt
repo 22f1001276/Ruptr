@@ -1,5 +1,8 @@
 package com.ruptr.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
 import android.app.Activity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -43,9 +46,9 @@ fun AppearanceSafetyScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("<", color = RuptrColor.Fire, style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = RuptrColor.Fire)
                 Text(
-                    "BACK TO SETTINGS",
+                    "Back to settings",
                     modifier = Modifier.padding(start = 10.dp),
                     color = RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelLarge,
@@ -60,7 +63,7 @@ fun AppearanceSafetyScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
-            Text("APPEARANCE & ACCOUNT", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
+            Text("Appearance & account", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.headlineLarge)
             FireRule(Modifier.padding(top = 12.dp), width = 32.dp)
             Spacer(Modifier.height(28.dp))
             
@@ -73,7 +76,7 @@ fun AppearanceSafetyScreen(
             Spacer(Modifier.height(12.dp))
             RuptrCard {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("AD-FREE PREMIUM", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+                    Text("Ad-free premium", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
                     Text(
                         text = if (isPremium) "You have successfully upgraded to Premium. Ads are disabled permanently." 
                                else "Support the development of RUPTR and remove all banner ads with a one-time purchase.",
@@ -91,7 +94,7 @@ fun AppearanceSafetyScreen(
                                 contentColor = RuptrColor.OnPrimaryButton,
                             ),
                         ) {
-                            Text("UPGRADE TO PREMIUM", style = MaterialTheme.typography.labelLarge)
+                            Text("Upgrade to premium", style = MaterialTheme.typography.labelLarge)
                         }
                     } else {
                         Button(
@@ -104,7 +107,7 @@ fun AppearanceSafetyScreen(
                                 disabledContentColor = RuptrColor.MutedText,
                             ),
                         ) {
-                            Text("PREMIUM ACTIVE", style = MaterialTheme.typography.labelLarge)
+                            Text("Premium active", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -113,7 +116,7 @@ fun AppearanceSafetyScreen(
             Spacer(Modifier.height(32.dp))
             SectionLabel("Safety limits")
             Spacer(Modifier.height(12.dp))
-            RuptrSecondaryButton(text = "PAUSE OR REMOVE RUPTR", onClick = onOpenUninstallReflection)
+            RuptrSecondaryButton(text = "Pause or remove RUPTR", onClick = onOpenUninstallReflection)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -126,19 +129,19 @@ private fun ThemeModePicker() {
     val options = listOf(
         ThemeOption(
             mode = RuptrThemeMode.SYSTEM,
-            badge = "AUTO",
+            badge = "Auto",
             title = "System default",
             detail = "Follows your device setting. Recommended.",
         ),
         ThemeOption(
             mode = RuptrThemeMode.LIGHT,
-            badge = "LIGHT",
+            badge = "Light",
             title = "Light theme",
             detail = "Clear, fresh, and focused during the day.",
         ),
         ThemeOption(
             mode = RuptrThemeMode.DARK,
-            badge = "DARK",
+            badge = "Dark",
             title = "Dark theme",
             detail = "Calm and comfortable during late-night urges.",
         ),
@@ -146,7 +149,7 @@ private fun ThemeModePicker() {
 
     RuptrCard {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("DISPLAY THEME", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
+            Text("Display theme", color = RuptrColor.PrimaryText, style = MaterialTheme.typography.labelLarge)
             Text(
                 text = "Choose the atmosphere that helps you stay focused.",
                 modifier = Modifier.padding(top = 4.dp),
@@ -233,7 +236,7 @@ private fun ThemeOptionButton(
                 shape = RoundedCornerShape(50),
             ) {
                 Text(
-                    text = if (selected) "SELECTED" else "SELECT",
+                    text = if (selected) "Selected" else "Select",
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
                     color = if (selected) RuptrColor.OnPrimaryButton else RuptrColor.PrimaryText,
                     style = MaterialTheme.typography.labelMedium,
