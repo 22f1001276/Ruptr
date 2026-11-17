@@ -360,6 +360,8 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
             UninstallReflectionScreen(
                 plan = RecoveryPreferences.supportPlan(context),
                 onOpenAndroidAppSettings = {
+                    // The reflection is the deliberate way out, so Tamper Guard stands aside briefly.
+                    ProtectionPreferences.grantTamperPass(context)
                     context.startActivity(
                         Intent(
                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

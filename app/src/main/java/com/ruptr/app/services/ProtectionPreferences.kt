@@ -21,6 +21,11 @@ object ProtectionPreferences {
     private const val KEY_REMOVED_BROWSERS = "removed_browsers"
     private const val KEY_SCREEN_GUARD_ENABLED = "screen_guard_enabled"
     private const val KEY_STRICT_DNS_ENABLED = "strict_dns_enabled"
+    private const val KEY_TAMPER_GUARD_ENABLED = "tamper_guard_enabled"
+    private const val KEY_TAMPER_PASS_UNTIL = "tamper_pass_until"
+    private const val KEY_IMAGE_SEARCH_BLOCK_ENABLED = "image_search_block_enabled"
+    private const val KEY_YOUTUBE_RESTRICTED_MODE = "youtube_restricted_mode"
+    private const val TAMPER_PASS_MS = 3L * 60 * 1_000
     private const val MONITORED_CACHE_MS = 2L * 60 * 1_000
 
     val defaultMonitoredPackages = setOf(
@@ -161,6 +166,59 @@ object ProtectionPreferences {
 
     fun setStrictDnsEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(KEY_STRICT_DNS_ENABLED, enabled).apply()
+    }
+
+    /**
+     * Off by default. Tamper Guard sends the user back from the system screens that turn RUPTR's
+     * protection off, so it is something a person chooses for themselves while calm.
+     */
+    fun tamperGuardEnabled(context: Context): Boolean = preferences(context)
+        .getBoolean(KEY_TAMPER_GUARD_ENABLED, false)
+
+    fun setTamperGuardEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit()
+            .putBoolean(KEY_TAMPER_GUARD_ENABLED, enabled)
+            .remove(KEY_TAMPER_PASS_UNTIL)
+            .apply()
+    }
+
+    /**
+     * Opens a short window in which Tamper Guard stands aside. Granted only after the in-app
+     * uninstall reflection, so the deliberate way out always works.
+     */
+    fun grantTamperPass(context: Context) {
+        preferences(context).edit()
+            .putLong(KEY_TAMPER_PASS_UNTIL, System.currentTimeMillis() + TAMPER_PASS_MS)
+            .apply()
+    }
+
+    fun hasTamperPass(context: Context): Boolean {
+        val until = preferences(context).getLong(KEY_TAMPER_PASS_UNTIL, 0L)
+        val now = System.currentTimeMillis()
+        // A clock moved backwards must not stretch the pass beyond its intended length.
+        return until > now && until - now <= TAMPER_PASS_MS
+    }
+
+    /** Off by default: search engines' image and video tabs are blocked in monitored browsers. */
+    fun imageSearchBlockEnabled(context: Context): Boolean = preferences(context)
+        .getBoolean(KEY_IMAGE_SEARCH_BLOCK_ENABLED, false)
+
+    fun setImageSearchBlockEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_IMAGE_SEARCH_BLOCK_ENABLED, enabled).apply()
+    }
+
+    /**
+     * Off by default. YouTube's Restricted Mode, at either level, hides live streams from
+     * search, so DNS Shield only forces it when the user picks a level.
+     */
+    internal fun youTubeRestrictedMode(context: Context): SafeSearchHosts.YouTubeMode {
+        val stored = preferences(context).getString(KEY_YOUTUBE_RESTRICTED_MODE, null)
+        return SafeSearchHosts.YouTubeMode.entries.firstOrNull { it.name == stored }
+            ?: SafeSearchHosts.YouTubeMode.OFF
+    }
+
+    internal fun setYouTubeRestrictedMode(context: Context, mode: SafeSearchHosts.YouTubeMode) {
+        preferences(context).edit().putString(KEY_YOUTUBE_RESTRICTED_MODE, mode.name).apply()
     }
 
     /** The user's one-time choice to keep the approved VPN shield running. */

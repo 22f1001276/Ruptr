@@ -7,8 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import com.ruptr.app.services.SafeSearchHosts
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -74,6 +77,26 @@ fun ProtectionSettingsScreen(
     }
 
     val settingsContext = LocalContext.current
+    var tamperGuard by remember { mutableStateOf(ProtectionPreferences.tamperGuardEnabled(settingsContext)) }
+    // Turning Tamper Guard off is the same kind of decision as stopping the shield.
+    var confirmingTamperOff by rememberSaveable { mutableStateOf(false) }
+    if (confirmingTamperOff) {
+        FrictionFlowScreen(
+            onSuccess = {
+                confirmingTamperOff = false
+                tamperGuard = false
+                ProtectionPreferences.setTamperGuardEnabled(settingsContext, false)
+            },
+            onCancel = { confirmingTamperOff = false },
+        )
+        return
+    }
+    var imageSearchBlock by remember {
+        mutableStateOf(ProtectionPreferences.imageSearchBlockEnabled(settingsContext))
+    }
+    var youTubeMode by remember {
+        mutableStateOf(ProtectionPreferences.youTubeRestrictedMode(settingsContext))
+    }
     var strictDns by remember { mutableStateOf(ProtectionPreferences.strictDnsEnabled(settingsContext)) }
     val privateDnsMessage = dnsShieldStatus.privateDnsMessage(strictDns)
 
@@ -154,7 +177,47 @@ fun ProtectionSettingsScreen(
                     ProtectionPreferences.setStrictDnsEnabled(settingsContext, checked)
                 },
             )
-            
+            Spacer(Modifier.height(10.dp))
+            ProtectionSwitchCard(
+                title = "Block image & video search",
+                checked = imageSearchBlock,
+                detail = "Blocks the Images and Videos tabs of Google, Bing, DuckDuckGo, Yandex, " +
+                    "Yahoo and Brave in your browsers. SafeSearch filters them, but thumbnail " +
+                    "grids are still where most explicit images are found. Ordinary web results " +
+                    "keep working.",
+                onChange = { checked ->
+                    imageSearchBlock = checked
+                    ProtectionPreferences.setImageSearchBlockEnabled(settingsContext, checked)
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            YouTubeRestrictedModeSetting(
+                mode = youTubeMode,
+                onChange = { mode ->
+                    youTubeMode = mode
+                    ProtectionPreferences.setYouTubeRestrictedMode(settingsContext, mode)
+                },
+            )
+            Spacer(Modifier.height(10.dp))
+            ProtectionSwitchCard(
+                title = "Tamper Guard",
+                checked = tamperGuard,
+                enabled = accessibilityActive || tamperGuard,
+                detail = "Sends you back from the Android screens that turn RUPTR off: its " +
+                    "accessibility page, App info (Force stop, Uninstall), device admin and the " +
+                    "uninstall prompt. The rest of Settings works as usual. To leave on purpose, " +
+                    "use Pause or remove RUPTR in Appearance & Account. Needs the accessibility " +
+                    "detector.",
+                onChange = { checked ->
+                    if (checked) {
+                        tamperGuard = true
+                        ProtectionPreferences.setTamperGuardEnabled(settingsContext, true)
+                    } else {
+                        confirmingTamperOff = true
+                    }
+                },
+            )
+
             Spacer(Modifier.height(24.dp))
             Text(
                 text = when {
@@ -270,6 +333,101 @@ private fun ScreenGuardSetting() {
                     "screenshot is discarded straight after it is checked; none is saved or sent. " +
                     "Private tabs and protected video look blank to it, and it uses more battery.",
                 modifier = Modifier.padding(top = 10.dp),
+                color = RuptrColor.MutedText,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/**
+ * YouTube's Restricted Mode, forced through DNS Shield. Both levels hide live streams, which is
+ * why Off is the default and the trade is written next to the choice.
+ */
+@Composable
+private fun YouTubeRestrictedModeSetting(
+    mode: SafeSearchHosts.YouTubeMode,
+    onChange: (SafeSearchHosts.YouTubeMode) -> Unit,
+) {
+    RuptrCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Text(
+                text = "YouTube Restricted Mode",
+                color = RuptrColor.PrimaryText,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    SafeSearchHosts.YouTubeMode.OFF to "Off",
+                    SafeSearchHosts.YouTubeMode.MODERATE to "Moderate",
+                    SafeSearchHosts.YouTubeMode.STRICT to "Strict",
+                ).forEach { (option, label) ->
+                    FilterChip(
+                        selected = mode == option,
+                        onClick = { onChange(option) },
+                        label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = RuptrColor.Fire,
+                            selectedLabelColor = RuptrColor.OnAccent,
+                        ),
+                    )
+                }
+            }
+            Text(
+                text = "Forces YouTube's own filter through DNS Shield. It hides mature videos, " +
+                    "but YouTube also hides live streams (news, music, radio) from search in " +
+                    "both modes. Explicit searches inside YouTube are still stopped by Search " +
+                    "Guard when this is off. Restart YouTube after changing it.",
+                modifier = Modifier.padding(top = 8.dp),
+                color = RuptrColor.MutedText,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** An opt-in rule with what it does written under the switch. */
+@Composable
+private fun ProtectionSwitchCard(
+    title: String,
+    checked: Boolean,
+    detail: String,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    RuptrCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f),
+                    color = RuptrColor.PrimaryText,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Switch(
+                    checked = checked,
+                    enabled = enabled,
+                    onCheckedChange = onChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = RuptrColor.Fire,
+                        checkedThumbColor = RuptrColor.OnAccent,
+                    ),
+                )
+            }
+            Text(
+                text = detail,
+                modifier = Modifier.padding(top = 8.dp),
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.bodyMedium,
             )

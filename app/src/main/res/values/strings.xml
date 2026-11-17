@@ -5,4 +5,5 @@
     <string name="accessibility_service_description">Checks the address bar in browsers against your on-device blocklist, and checks search boxes in other apps for explicit terms. If you turn on Screen Guard, RUPTR also takes a screenshot every few seconds and checks it with a model on this phone; each one is discarded straight after. RUPTR never saves what you type or view, and never sends it anywhere.</string>
     <string name="panic_widget_name">RUPTR Panic Reset</string>
     <string name="panic_widget_action">Start a RUPTR panic reset</string>
+    <string name="tamper_guard_blocked">Tamper Guard is on. To change RUPTR, open RUPTR &gt; Settings &gt; Appearance &amp; Account &gt; Pause or remove RUPTR.</string>
 </resources>
