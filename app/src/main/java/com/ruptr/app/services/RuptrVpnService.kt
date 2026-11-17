@@ -327,7 +327,10 @@ class RuptrVpnService : VpnService() {
     }
 
     private fun getSafeSearchResponse(query: ByteArray, question: DnsPackets.Question): ByteArray? {
-        val engine = SafeSearchHosts.engineFor(question.domain) ?: return null
+        val engine = SafeSearchHosts.engineFor(
+            question.domain,
+            youTubeMode = ProtectionPreferences.youTubeRestrictedMode(this),
+        ) ?: return null
         val encoded = question.encodedQuestion
         if (encoded.size < 4) return null
         val queryType = ((encoded[encoded.size - 4].toInt() and 0xFF) shl 8) or

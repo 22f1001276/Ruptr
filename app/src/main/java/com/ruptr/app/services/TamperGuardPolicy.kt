@@ -1,0 +1,110 @@
+package com.ruptr.app.services
+
+import java.util.Locale
+
+/**
+ * Recognises the system screens that switch RUPTR's protection off: the detector's own
+ * accessibility page, RUPTR's App info page (Force stop, Uninstall), the device admin
+ * deactivation page and the uninstall confirmation.
+ *
+ * A screen counts only when it names RUPTR as its subject *and* offers one of those actions.
+ * Lists that merely include RUPTR among other apps or services (Settings > Apps, the
+ * accessibility service list) stay usable, so the rest of the phone's settings are never locked.
+ */
+internal object TamperGuardPolicy {
+    /** System apps that host those pages on stock Android and the common OEM skins. */
+    val GUARDED_PACKAGES = setOf(
+        "com.android.settings",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.samsung.android.packageinstaller",
+        "com.miui.securitycenter",
+        "com.coloros.safecenter",
+        "com.oplus.safecenter",
+        "com.iqoo.secure",
+        "com.vivo.permissionmanager",
+        "com.huawei.systemmanager",
+    )
+
+    /**
+     * @param screenTexts the visible text and content descriptions of the window, one entry per node
+     * @param appLabel RUPTR's launcher name, the title of its App info and uninstall screens
+     * @param serviceLabel the accessibility service's name, the title of its settings page
+     * @param serviceDescription the description Android shows on that page
+     */
+    fun isTamperScreen(
+        packageName: String,
+        screenTexts: List<String>,
+        appLabel: String,
+        serviceLabel: String,
+        serviceDescription: String,
+    ): Boolean {
+        if (packageName.lowercase(Locale.ROOT) !in GUARDED_PACKAGES) return false
+        val texts = screenTexts.asSequence()
+            .map { it.trim().lowercase(Locale.ROOT) }
+            .filter(String::isNotEmpty)
+            .toList()
+        if (texts.isEmpty()) return false
+
+        val service = serviceLabel.trim().lowercase(Locale.ROOT)
+        val descriptionOpening = serviceDescription.trim().lowercase(Locale.ROOT).take(DESCRIPTION_PREFIX_LENGTH)
+        // The detector's own page: "Use RUPTR browser detector" (Pixel/AOSP) or its description
+        // under the switch (Samsung, Xiaomi, Vivo). The service list shows neither.
+        val isDetectorPage = texts.any { text ->
+            (service.isNotEmpty() && text.startsWith("use $service")) ||
+                (descriptionOpening.length == DESCRIPTION_PREFIX_LENGTH && text.startsWith(descriptionOpening))
+        }
+        if (isDetectorPage) return true
+
+        val app = appLabel.trim().lowercase(Locale.ROOT)
+        val namesRuptrAsSubject = texts.any { it == app || it == service }
+        if (!namesRuptrAsSubject) return false
+        return texts.any { text -> TAMPER_ACTIONS.any(text::contains) }
+    }
+
+    /** Apps that show Android's or a store's uninstall confirmation. */
+    val UNINSTALL_PROMPT_PACKAGES = setOf(
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.samsung.android.packageinstaller",
+        "com.android.vending",
+    )
+
+    /**
+     * The confirmation that removes RUPTR, wherever the uninstall started. Always guarded while
+     * the detector runs; the in-app reflection is the way through.
+     *
+     * In an installer the dialog's title is RUPTR's name. A launcher's own dialog is only taken
+     * when a single line names both the action and RUPTR ("Uninstall RUPTR?"), because the home
+     * screen shows RUPTR's icon label next to another app's long-press "Uninstall" option.
+     */
+    fun isUninstallPrompt(
+        packageName: String,
+        screenTexts: List<String>,
+        appLabel: String,
+        launcherPackages: Set<String>,
+    ): Boolean {
+        val pkg = packageName.lowercase(Locale.ROOT)
+        val app = appLabel.trim().lowercase(Locale.ROOT)
+        if (app.isEmpty()) return false
+        val texts = screenTexts.map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty)
+        val appWord = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(app)}(?![\\p{L}\\p{N}])")
+        val namesBoth = texts.any { text -> text.contains("uninstall") && appWord.containsMatchIn(text) }
+        return when (pkg) {
+            in UNINSTALL_PROMPT_PACKAGES -> namesBoth ||
+                (texts.any { it == app } && texts.any { it.contains("uninstall") })
+            in launcherPackages -> namesBoth
+            else -> false
+        }
+    }
+
+    /** Button and dialog wording for leaving, stopping or demoting the app. */
+    private val TAMPER_ACTIONS = listOf(
+        "force stop",
+        "uninstall",
+        "deactivate",
+        "remove device admin",
+    )
+
+    private const val DESCRIPTION_PREFIX_LENGTH = 40
+}
