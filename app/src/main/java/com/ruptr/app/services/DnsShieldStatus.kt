@@ -18,16 +18,28 @@ data class DnsShieldStatus(
     /** Set while Android Private DNS names a provider, which sends lookups around the shield. */
     val privateDnsHost: String? = null,
 ) {
-    val isFiltering: Boolean get() = state == DnsShieldConnectionState.ACTIVE
+    /**
+     * A named Private DNS provider receives the phone's lookups directly, so a running shield
+     * is not filtering anything while one is set. The dashboard must not show green for that.
+     */
+    val isFiltering: Boolean get() = state == DnsShieldConnectionState.ACTIVE && privateDnsHost == null
 
-    val privateDnsWarning: String?
-        get() = privateDnsHost
-            ?.takeIf { state == DnsShieldConnectionState.ACTIVE || state == DnsShieldConnectionState.STARTING }
-            ?.let { host ->
-                "Android Private DNS is set to $host, which sends lookups around DNS Shield. RUPTR " +
-                    "blocks that provider while the shield is on, so websites may stop loading. " +
-                    "In Android network settings, set Private DNS to Off or Automatic."
+    val privateDnsWarning: String? get() = privateDnsMessage(strictMode = false)
+
+    /** What to tell the person while Private DNS names a provider, or null when it does not. */
+    fun privateDnsMessage(strictMode: Boolean): String? = privateDnsHost
+        ?.takeIf { state == DnsShieldConnectionState.ACTIVE || state == DnsShieldConnectionState.STARTING }
+        ?.let { host ->
+            if (strictMode) {
+                "Android Private DNS is set to $host, and strict mode blocks it, so the internet " +
+                    "will not work. Set Private DNS to Automatic in Android network settings, or " +
+                    "turn strict mode off."
+            } else {
+                "Android Private DNS is set to $host, so lookups skip DNS Shield and blocked " +
+                    "sites can still load. Set Private DNS to Automatic in Android network " +
+                    "settings to let the shield filter."
             }
+        }
 
     val detail: String
         get() = privateDnsWarning ?: when (state) {

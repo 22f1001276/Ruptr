@@ -16,7 +16,7 @@ When a protected browser search or website is detected, RUPTR opens a focused in
 | --- | --- |
 | **Local DNS Shield** | A user-approved local VPN filters standard IPv4 and IPv6 DNS against a large adult-domain blocklist while normal traffic stays on the device's existing network. |
 | **Browser intention detection** | RUPTR checks selected browser address fields for protected domains, personal rules, keywords, and high-confidence local query signals. |
-| **Private by design** | Browser text is processed on device. RUPTR does not take screenshots, store page content, or send browser text to a backend. |
+| **Private by design** | Browser text is processed on device. RUPTR does not store page content or send browser text to a backend. Screenshots are taken only if you turn on the optional Screen Guard, which scores each one in memory on the device and discards it. |
 | **Panic Reset widget** | Add a compact home-screen Panic button for a deliberate reset before an urge becomes a search. |
 | **Block Mode** | Create a focused stretch that keeps your chosen tools available while guiding everything else back to Home. RUPTR, Home, phone, and essential system tools remain reachable. |
 | **Two-minute recovery** | Physical and breathing resets use a clear timer; physical resets can use the phone accelerometer with a manual rep fallback. |

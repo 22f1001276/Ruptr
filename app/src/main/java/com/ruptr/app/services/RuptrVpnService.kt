@@ -333,8 +333,16 @@ class RuptrVpnService : VpnService() {
         val queryType = ((encoded[encoded.size - 4].toInt() and 0xFF) shl 8) or
             (encoded[encoded.size - 3].toInt() and 0xFF)
         return when (queryType) {
-            DNS_TYPE_A -> DnsPackets.ipv4AddressResponse(query, question, engine.ipv4)
-            DNS_TYPE_AAAA -> DnsPackets.ipv6AddressResponse(query, question, engine.ipv6)
+            DNS_TYPE_A, DNS_TYPE_AAAA -> {
+                val alias = engine.alias
+                val fixed = if (queryType == DNS_TYPE_A) engine.ipv4 else engine.ipv6
+                when {
+                    alias != null -> aliasedAddressResponse(query, question, alias, queryType)
+                    fixed == null -> null
+                    queryType == DNS_TYPE_A -> DnsPackets.ipv4AddressResponse(query, question, fixed)
+                    else -> DnsPackets.ipv6AddressResponse(query, question, fixed)
+                }
+            }
             // HTTPS/SVCB records carry the engine's real address hints. Forwarding them would let
             // a browser connect around the SafeSearch address, so answer "no such record".
             DNS_TYPE_SVCB, DNS_TYPE_HTTPS -> DnsPackets.emptyResponse(query, question)
@@ -342,9 +350,41 @@ class RuptrVpnService : VpnService() {
         }
     }
 
+    /**
+     * Answers a search engine's name with the current address of its filtered-results host.
+     * If that host cannot be resolved the lookup fails, so the engine is unreachable instead of
+     * quietly unfiltered.
+     */
+    private fun aliasedAddressResponse(
+        query: ByteArray,
+        question: DnsPackets.Question,
+        alias: String,
+        queryType: Int,
+    ): ByteArray {
+        val address = DnsPackets.buildQuery(query, alias, queryType)
+            ?.let(::forwardToUpstream)
+            ?.let { reply -> DnsPackets.parseAddressAnswers(reply, queryType).firstOrNull() }
+        return when {
+            address != null && queryType == DNS_TYPE_A -> DnsPackets.ipv4AddressResponse(query, question, address)
+            address != null -> DnsPackets.ipv6AddressResponse(query, question, address)
+            // No IPv6 address is normal; the browser then uses the filtered IPv4 answer.
+            queryType == DNS_TYPE_AAAA -> DnsPackets.emptyResponse(query, question)
+            else -> DnsPackets.servfailResponse(query, question)
+        }
+    }
+
+    /**
+     * Only in strict mode. Refusing these names on a phone whose Private DNS is set to a provider
+     * leaves Android with no resolver at all, so by default the shield lets them through and
+     * warns that it is being bypassed instead of cutting the connection.
+     */
+    private fun isBlockedSecureDnsProvider(domain: String): Boolean =
+        ProtectionPreferences.strictDnsEnabled(this) &&
+            EncryptedDnsHosts.isEncryptedDnsHost(domain, currentUpstream()?.privateDnsHost)
+
     private fun isBlockedDomain(domain: String): Boolean =
         domain == FIREFOX_DOH_CANARY_DOMAIN ||
-            EncryptedDnsHosts.isEncryptedDnsHost(domain, currentUpstream()?.privateDnsHost) ||
+            isBlockedSecureDnsProvider(domain) ||
             BlocklistManager.isBlocked(domain) ||
             ProtectionPreferences.isUserBlockedDomain(this, domain)
 
@@ -635,18 +675,23 @@ class RuptrVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val privateDnsHost = currentUpstream()?.privateDnsHost
+        val strict = ProtectionPreferences.strictDnsEnabled(this)
         // There is deliberately no "Stop" action here. Turning the shield off from the shade in
         // one tap, at the moment of an urge, defeats it; stopping goes through the in-app pause.
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ruptr_mark)
+            .setSmallIcon(R.drawable.ic_ruptr_notification)
             .setContentTitle(
-                if (privateDnsHost == null) "RUPTR DNS Shield is active" else "Turn off Android Private DNS",
+                when {
+                    privateDnsHost == null -> "RUPTR DNS Shield is active"
+                    strict -> "Private DNS is blocked by strict mode"
+                    else -> "Private DNS is bypassing DNS Shield"
+                },
             )
             .setContentText(
                 if (privateDnsHost == null) {
                     "Filtering DNS with your local blocklist"
                 } else {
-                    "Private DNS ($privateDnsHost) bypasses the shield. Set it to Off or Automatic."
+                    "Set Private DNS to Automatic in Android network settings."
                 },
             )
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

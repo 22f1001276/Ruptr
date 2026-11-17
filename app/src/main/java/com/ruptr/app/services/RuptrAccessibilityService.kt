@@ -2,6 +2,8 @@ package com.ruptr.app.services
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -26,7 +28,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Layer 1 of RUPTR's protection. The service only observes the active window of
  * configured browser packages and sends an in-app interruption signal when a local
- * blocklist or keyword matches. It never captures screenshots or stores page text.
+ * blocklist or keyword matches. It never stores page text. Screenshots are taken only when the
+ * user has turned on the opt-in [ScreenGuard], which scores each frame on the device and
+ * releases it immediately.
  */
 class RuptrAccessibilityService : AccessibilityService() {
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -40,6 +44,7 @@ class RuptrAccessibilityService : AccessibilityService() {
     private val pendingBlockModeBarriers = ConcurrentHashMap<Runnable, String>()
     private lateinit var queryRiskClassifier: OnDeviceExplicitContentClassifier
     private var pendingInference: Job? = null
+    private var screenGuard: ScreenGuard? = null
 
     @Volatile
     private var pendingQuery = ""
@@ -59,6 +64,12 @@ class RuptrAccessibilityService : AccessibilityService() {
         // an intervention can still appear after idle time or a process reclaim.
         runCatching { RuptrForegroundService.start(applicationContext) }
         queryRiskClassifier = OnDeviceExplicitContentClassifier()
+        screenGuard?.stop()
+        screenGuard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ScreenGuard(this) { launchInterruption() }
+        } else {
+            null
+        }
         prepareBlocklist()
     }
 
@@ -81,6 +92,7 @@ class RuptrAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        screenGuard?.onScreenActivity()
         val packageName = event.packageName?.toString()?.lowercase().orEmpty()
         val isMonitoredPackage = packageName in monitoredPackages()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isMonitoredPackage) {
@@ -103,7 +115,12 @@ class RuptrAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isMonitoredPackage) {
             return
         }
-        if (!isMonitoredPackage) return
+        if (!isMonitoredPackage) {
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                checkInAppSearch(event, packageName)
+            }
+            return
+        }
 
         if (browserForegroundGate.enter(packageName)) {
             // A delayed Chrome result must never be allowed to surface after the user has moved to
@@ -151,6 +168,43 @@ class RuptrAccessibilityService : AccessibilityService() {
             return
         }
         scheduleLocalInference(packageName, query)
+    }
+
+    /**
+     * Search Guard for every other app. The typed text is matched first, with no window access;
+     * the field is only looked at once the words already match, and only a field that calls
+     * itself a search box can trigger. Nothing typed is stored or logged.
+     */
+    private fun checkInAppSearch(event: AccessibilityEvent, packageName: String) {
+        if (event.isPassword || packageName.isBlank() || packageName == this.packageName) return
+        if (!ProtectionPreferences.safeSearchEnabled(this)) return
+        val typed = InAppSearchGuard.typedQuery(event.text) ?: return
+        val candidates = listOf(typed)
+        val match = BrowserContentMatcher.findKeyword(candidates, blockedKeywords())
+            ?: BrowserContentMatcher.findExplicitStem(candidates)
+            ?: "model".takeIf { queryRiskClassifier.isHighConfidenceRisk(typed) }
+            ?: return
+
+        val source = event.source ?: return
+        try {
+            if (!source.isEditable || source.isPassword) return
+            val isSearchField = InAppSearchGuard.isSearchField(
+                viewId = source.viewIdResourceName,
+                hint = source.hintText?.toString(),
+                description = source.contentDescription?.toString(),
+            )
+            if (!isSearchField || !triggerGate.shouldTrigger("$packageName:search:$match")) return
+            // Empty the box so the same search is not one tap away when the reset ends.
+            source.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
+                },
+            )
+            launchInterruption()
+        } finally {
+            source.recycle()
+        }
     }
 
     private fun scheduleLocalInference(packageName: String, query: String) {
@@ -375,6 +429,8 @@ class RuptrAccessibilityService : AccessibilityService() {
         browserForegroundGate.leave()
         cancelPendingDetectionWork()
         cancelPendingBlockModeBarriers()
+        screenGuard?.stop()
+        screenGuard = null
         publishDetectorActive(false)
         return super.onUnbind(intent)
     }
@@ -386,6 +442,8 @@ class RuptrAccessibilityService : AccessibilityService() {
         cancelPendingDetectionWork()
         cancelPendingBlockModeBarriers()
         mainHandler.removeCallbacksAndMessages(null)
+        screenGuard?.stop()
+        screenGuard = null
         publishDetectorActive(false)
         workerScope.cancel()
         super.onDestroy()

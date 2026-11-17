@@ -1,6 +1,9 @@
 package com.ruptr.app.services
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import com.ruptr.app.data.BlocklistManager
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +18,10 @@ object ProtectionPreferences {
     private const val KEY_BLOCKED_DOMAINS = "blocked_domains"
     private const val KEY_SAFE_SEARCH_ENABLED = "safe_search_enabled"
     private const val KEY_DNS_SHIELD_ENABLED = "dns_shield_enabled"
+    private const val KEY_REMOVED_BROWSERS = "removed_browsers"
+    private const val KEY_SCREEN_GUARD_ENABLED = "screen_guard_enabled"
+    private const val KEY_STRICT_DNS_ENABLED = "strict_dns_enabled"
+    private const val MONITORED_CACHE_MS = 2L * 60 * 1_000
 
     val defaultMonitoredPackages = setOf(
         "com.android.chrome",
@@ -73,10 +80,36 @@ object ProtectionPreferences {
         "escort",
     )
 
-    fun monitoredPackages(context: Context): Set<String> = BrowserContentMatcher.normalizedSet(
-        preferences(context).getStringSet(KEY_MONITORED_PACKAGES, null),
-        defaultMonitoredPackages,
-    )
+    /**
+     * The chosen apps plus every installed browser the user has not removed. A browser installed
+     * tomorrow is protected without a trip to Settings, so installing a new one is not a way
+     * around the detector. This runs on every accessibility event, so the result is cached.
+     */
+    fun monitoredPackages(context: Context): Set<String> {
+        val now = System.currentTimeMillis()
+        monitoredCache?.takeIf { now - monitoredCacheAt in 0 until MONITORED_CACHE_MS }?.let { return it }
+        val prefs = preferences(context)
+        val chosen = BrowserContentMatcher.normalizedSet(
+            prefs.getStringSet(KEY_MONITORED_PACKAGES, null),
+            defaultMonitoredPackages,
+        )
+        val removed = prefs.getStringSet(KEY_REMOVED_BROWSERS, null).orEmpty()
+        val effective = chosen + (installedBrowsers(context) - removed)
+        monitoredCache = effective
+        monitoredCacheAt = now
+        return effective
+    }
+
+    /** Apps that offer to open any web link, which is what makes an app a browser. */
+    private fun installedBrowsers(context: Context): Set<String> = runCatching {
+        val anyWebLink = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        @Suppress("DEPRECATION")
+        context.packageManager.queryIntentActivities(anyWebLink, PackageManager.MATCH_ALL)
+            .mapNotNull { it.activityInfo?.packageName?.lowercase() }
+            .filterNot { it == context.packageName }
+            .toSet()
+    }.getOrDefault(emptySet())
 
     fun blockedKeywords(context: Context): Set<String> = BrowserContentMatcher.normalizedSet(
         preferences(context).getStringSet(KEY_BLOCKED_KEYWORDS, null),
@@ -107,6 +140,29 @@ object ProtectionPreferences {
         preferences(context).edit().putBoolean(KEY_SAFE_SEARCH_ENABLED, enabled).apply()
     }
 
+    /**
+     * Off by default. Screen Guard takes screenshots, so it only runs after the user has read
+     * what it does and turned it on.
+     */
+    fun screenGuardEnabled(context: Context): Boolean = preferences(context)
+        .getBoolean(KEY_SCREEN_GUARD_ENABLED, false)
+
+    fun setScreenGuardEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_SCREEN_GUARD_ENABLED, enabled).apply()
+    }
+
+    /**
+     * Off by default. In strict mode the shield refuses to resolve secure-DNS providers, which
+     * closes that way around the blocklist but takes the connection down on a phone whose
+     * Private DNS or browser is set to one of them. That trade is the user's to make.
+     */
+    fun strictDnsEnabled(context: Context): Boolean = preferences(context)
+        .getBoolean(KEY_STRICT_DNS_ENABLED, false)
+
+    fun setStrictDnsEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_STRICT_DNS_ENABLED, enabled).apply()
+    }
+
     /** The user's one-time choice to keep the approved VPN shield running. */
     fun dnsShieldEnabled(context: Context): Boolean = preferences(context)
         .getBoolean(KEY_DNS_SHIELD_ENABLED, false)
@@ -129,12 +185,13 @@ object ProtectionPreferences {
     }.distinctUntilChanged()
 
     fun saveMonitoredPackages(context: Context, packages: Set<String>) {
+        val chosen = BrowserContentMatcher.normalizedSet(packages, defaultMonitoredPackages)
         preferences(context).edit()
-            .putStringSet(
-                KEY_MONITORED_PACKAGES,
-                BrowserContentMatcher.normalizedSet(packages, defaultMonitoredPackages),
-            )
+            .putStringSet(KEY_MONITORED_PACKAGES, chosen)
+            // Remember a browser the user took out, so auto-protection does not add it back.
+            .putStringSet(KEY_REMOVED_BROWSERS, installedBrowsers(context) - chosen)
             .apply()
+        monitoredCache = null
     }
 
     fun saveBlockedKeywords(context: Context, keywords: Set<String>) {
@@ -162,9 +219,17 @@ object ProtectionPreferences {
             .remove(KEY_BLOCKED_KEYWORDS)
             .remove(KEY_BLOCKED_DOMAINS)
             .remove(KEY_SAFE_SEARCH_ENABLED)
+            .remove(KEY_REMOVED_BROWSERS)
             .apply()
         userBlockedDomainCache = emptySet()
+        monitoredCache = null
     }
+
+    @Volatile
+    private var monitoredCache: Set<String>? = null
+
+    @Volatile
+    private var monitoredCacheAt = 0L
 
     @Volatile
     private var userBlockedDomainCache: Set<String>? = null

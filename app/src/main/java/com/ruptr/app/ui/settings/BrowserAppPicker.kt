@@ -107,7 +107,7 @@ fun BrowserAppPicker(
             text = {
                 Column {
                     Text(
-                        text = "RUPTR checks only the apps you select, and never stores their page text.",
+                        text = "RUPTR reads the address bar in these apps. New browsers are added automatically. In other apps it only checks search boxes, and it stores nothing.",
                         color = RuptrColor.MutedText,
                         style = MaterialTheme.typography.bodyMedium,
                     )

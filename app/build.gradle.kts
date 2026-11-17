@@ -70,6 +70,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
+    // On-device image model runtime for the opt-in Screen Guard.
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
+
     // Hilt
     implementation("com.google.dagger:hilt-android:2.60.1")
     kapt("com.google.dagger:hilt-android-compiler:2.60.1")

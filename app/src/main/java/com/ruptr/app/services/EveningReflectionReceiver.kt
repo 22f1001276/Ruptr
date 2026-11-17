@@ -33,7 +33,7 @@ class EveningReflectionReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ruptr_mark)
+            .setSmallIcon(R.drawable.ic_ruptr_notification)
             .setContentTitle("How was today?")
             .setContentText("A private two-second reflection can close the day with intention.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("No judgement, no detail required. Share how the day felt and RUPTR will update your local progress."))

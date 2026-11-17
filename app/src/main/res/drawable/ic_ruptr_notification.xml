@@ -1,0 +1,14 @@
+<!-- Single-colour form of the mark. Android tints status-bar icons, so only the shape matters. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4,14A8,8 0 0 1 20,14Z M11.35,14V8.2H12.65V14Z M12,10.6C9.8,10.6 8.1,9.4 7.8,7.3C10.2,7.3 12,8.5 12,10.6Z M12,9C14,9 15.6,7.9 15.9,6.1C13.7,6.1 12,7.2 12,9Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,16H22V17.8H2Z" />
+</vector>

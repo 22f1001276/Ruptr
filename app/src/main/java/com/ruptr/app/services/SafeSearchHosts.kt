@@ -8,7 +8,11 @@ package com.ruptr.app.services
  * the country domains (`google.co.in`, `google.de`) that serve the same unfiltered results.
  */
 internal object SafeSearchHosts {
-    enum class Engine(val ipv4: ByteArray, val ipv6: ByteArray) {
+    /**
+     * An engine is enforced either with fixed addresses it publishes for that purpose, or with
+     * an [alias]: a hostname of its own that serves filtered results and is resolved on demand.
+     */
+    enum class Engine(val ipv4: ByteArray? = null, val ipv6: ByteArray? = null, val alias: String? = null) {
         /** forcesafesearch.google.com */
         GOOGLE(
             byteArrayOf(216.toByte(), 239.toByte(), 38, 120),
@@ -26,6 +30,10 @@ internal object SafeSearchHosts {
             byteArrayOf(216.toByte(), 239.toByte(), 38, 120),
             byteArrayOf(0x20, 0x01, 0x48, 0x60, 0x48, 0x02, 0x00, 0x32, 0, 0, 0, 0, 0, 0, 0, 0x78),
         ),
+
+        DUCKDUCKGO(alias = "safe.duckduckgo.com"),
+
+        YANDEX(alias = "familysearch.yandex.ru"),
     }
 
     fun engineFor(domain: String): Engine? {
@@ -33,6 +41,8 @@ internal object SafeSearchHosts {
         return when {
             GOOGLE_SEARCH_HOST.matches(host) -> Engine.GOOGLE
             host == "bing.com" || host == "www.bing.com" -> Engine.BING
+            host in DUCKDUCKGO_HOSTS -> Engine.DUCKDUCKGO
+            YANDEX_SEARCH_HOST.matches(host) -> Engine.YANDEX
             YOUTUBE_SUFFIXES.any { suffix -> host == suffix || host.endsWith(".$suffix") } -> Engine.YOUTUBE
             else -> null
         }
@@ -40,6 +50,11 @@ internal object SafeSearchHosts {
 
     /** google.com, google.de, google.co.in, google.com.br and their www. forms. */
     private val GOOGLE_SEARCH_HOST = Regex("^(?:www\\.)?google\\.(?:com|[a-z]{2}|com?\\.[a-z]{2})$")
+
+    /** Exact hosts only: the alias itself lives under duckduckgo.com and must resolve normally. */
+    private val DUCKDUCKGO_HOSTS = setOf("duckduckgo.com", "www.duckduckgo.com", "start.duckduckgo.com")
+
+    private val YANDEX_SEARCH_HOST = Regex("^(?:www\\.)?(?:yandex\\.(?:com|ru|by|kz|uz|eu|com\\.tr)|ya\\.ru)$")
 
     private val YOUTUBE_SUFFIXES = listOf(
         "youtube.com",

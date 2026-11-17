@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">RUPTR</string>
     <string name="accessibility_service_label">RUPTR browser detector</string>
-    <string name="accessibility_service_description">Checks visible text in selected browsers against your on-device blocklist. RUPTR does not take screenshots, save page content, or send browsing data anywhere.</string>
+    <string name="accessibility_service_description">Checks the address bar in browsers against your on-device blocklist, and checks search boxes in other apps for explicit terms. If you turn on Screen Guard, RUPTR also takes a screenshot every few seconds and checks it with a model on this phone; each one is discarded straight after. RUPTR never saves what you type or view, and never sends it anywhere.</string>
     <string name="panic_widget_name">RUPTR Panic Reset</string>
     <string name="panic_widget_action">Start a RUPTR panic reset</string>
 </resources>

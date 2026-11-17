@@ -7,7 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +84,7 @@ fun RuptrSplash() {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_ruptr_mark),
-                contentDescription = "RUPTR shield",
+                contentDescription = "RUPTR logo",
                 modifier = Modifier.size(68.dp),
                 tint = Color.Unspecified,
             )
@@ -112,15 +119,17 @@ fun OnboardingFlow(
     onSaveGoal: (String) -> Unit,
     onComplete: () -> Unit,
 ) {
-    var pageName by rememberSaveable { mutableStateOf(OnboardingPage.PROBLEM.name) }
+    var pageName by rememberSaveable { mutableStateOf(OnboardingPage.WELCOME.name) }
     val page = OnboardingPage.valueOf(pageName)
     var personalGoal by rememberSaveable { mutableStateOf("") }
     var setupRequested by rememberSaveable { mutableStateOf(false) }
 
     when (page) {
+        OnboardingPage.WELCOME -> WelcomeScreen(onStart = { pageName = OnboardingPage.PROBLEM.name })
+
         OnboardingPage.PROBLEM -> OnboardingLayout(
             step = "01 / 04",
-            title = "WHY BLOCKERS\nFAIL YOU",
+            title = "Why blockers\nfail you",
             actionLabel = "Continue",
             onAction = { pageName = OnboardingPage.METHOD.name },
         ) {
@@ -143,7 +152,7 @@ fun OnboardingFlow(
 
         OnboardingPage.METHOD -> OnboardingLayout(
             step = "02 / 04",
-            title = "HOW RUPTR\nWORKS",
+            title = "How RUPTR\nworks",
             actionLabel = "Make it personal",
             onAction = { pageName = OnboardingPage.GOAL.name },
         ) {
@@ -161,7 +170,7 @@ fun OnboardingFlow(
 
         OnboardingPage.GOAL -> OnboardingLayout(
             step = "03 / 04",
-            title = "WHAT ARE YOU\nBUILDING TOWARD?",
+            title = "What are you\nbuilding toward?",
             actionLabel = if (personalGoal.isBlank()) "Skip for now" else "Save goal",
             onAction = {
                 onSaveGoal(personalGoal)
@@ -273,7 +282,7 @@ fun OnboardingFlow(
             SetupCard(
                 number = "2",
                 title = "Browser detector",
-                detail = "Checks selected browsers as an explicit search is entered. No page text is stored.",
+                detail = "Checks browser address bars and app search boxes for explicit searches. Nothing you type is stored.",
                 isActive = accessibilityActive,
                 actionLabel = if (accessibilityActive) "Manage access" else "Enable detector",
                 onAction = onOpenAccessibilitySettings,
@@ -303,6 +312,112 @@ fun OnboardingFlow(
         }
     }
 }
+
+/**
+ * The first thing a new person sees: the same dawn the home screen uses for the streak, at full
+ * size. The sun comes up once as the screen opens, and the promise is stated in one sentence.
+ */
+@Composable
+private fun WelcomeScreen(onStart: () -> Unit) {
+    var risen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { risen = true }
+    val rise by animateFloatAsState(
+        targetValue = if (risen) 1f else 0f,
+        animationSpec = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
+        label = "welcomeSunrise",
+    )
+    val sky = Brush.verticalGradient(
+        0f to RuptrColor.SkyTop,
+        0.58f to RuptrColor.SkyMid,
+        0.78f to RuptrColor.SkyLow,
+    )
+    val sun = RuptrColor.Sun
+    val ground = RuptrColor.Ground
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(sky),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val hillTop = size.height * 0.64f
+            val radius = size.width * 0.29f
+            val center = Offset(
+                x = size.width * 0.66f,
+                y = hillTop + radius * 0.9f - rise * radius * 1.25f,
+            )
+            drawCircle(sun.copy(alpha = 0.09f), radius * 1.62f, center)
+            drawCircle(sun.copy(alpha = 0.17f), radius * 1.28f, center)
+            drawCircle(sun, radius, center)
+            drawOval(
+                color = ground,
+                topLeft = Offset(-size.width * 0.25f, hillTop),
+                size = Size(size.width * 1.5f, size.height * 0.9f),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ruptr_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                    tint = Color.Unspecified,
+                )
+                Text(
+                    text = "RUPTR",
+                    modifier = Modifier.padding(start = 10.dp),
+                    color = RuptrColor.OnSky,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            Spacer(Modifier.height(44.dp))
+            Text(
+                text = "A clearer morning starts tonight.",
+                color = RuptrColor.OnSky,
+                style = MaterialTheme.typography.displayMedium.copy(fontSize = 38.sp, lineHeight = 44.sp),
+            )
+            Text(
+                text = "When an urge hits, RUPTR steps in and gives you two minutes to choose differently.",
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .widthIn(max = 300.dp),
+                color = RuptrColor.OnSkyMuted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Spacer(Modifier.weight(1f))
+            Button(
+                onClick = onStart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = WelcomeOnGround,
+                    contentColor = WelcomeInk,
+                ),
+            ) {
+                Text(text = "Get started", style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                text = "Private. Everything stays on this phone.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                color = WelcomeOnGround.copy(alpha = 0.88f),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** The hill is a deep green in both themes, so what sits on it is the same in both. */
+private val WelcomeOnGround = Color(0xFFF3F8F3)
+private val WelcomeInk = Color(0xFF12332D)
 
 @Composable
 private fun OnboardingLayout(
@@ -459,7 +574,7 @@ private fun OnboardingHeader(step: String) {
             shape = RoundedCornerShape(50),
         ) {
             Text(
-                text = "STEP $currentStep OF 4",
+                text = "Step $currentStep of 4",
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                 color = RuptrColor.Fire,
                 style = MaterialTheme.typography.labelMedium,
@@ -606,4 +721,4 @@ private fun SetupCard(
     }
 }
 
-private enum class OnboardingPage { PROBLEM, METHOD, GOAL, SETUP }
+private enum class OnboardingPage { WELCOME, PROBLEM, METHOD, GOAL, SETUP }

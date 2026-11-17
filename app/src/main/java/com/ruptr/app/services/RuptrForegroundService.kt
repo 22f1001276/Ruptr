@@ -114,7 +114,7 @@ class RuptrForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ruptr_mark)
+            .setSmallIcon(R.drawable.ic_ruptr_notification)
             .setContentTitle("RUPTR is active")
             .setContentText("Loop rupture protection is running")
             .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -132,7 +132,7 @@ class RuptrForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ruptr_mark)
+            .setSmallIcon(R.drawable.ic_ruptr_notification)
             .setContentTitle("RUPTR is ready when you are")
             .setContentText("Tap to start a two-minute reset.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -154,7 +154,7 @@ class RuptrForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_ruptr_mark)
+            .setSmallIcon(R.drawable.ic_ruptr_notification)
             .setContentTitle("RUPTR needs a quick restart")
             .setContentText("Android paused the protection coordinator. Tap to reopen RUPTR.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

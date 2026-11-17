@@ -1,0 +1,24 @@
+<!-- Sun, sprout and hill, kept inside the 66dp safe zone that every launcher shape shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F5B95F"
+        android:pathData="M54,33a23,23 0 1,0 0.01,0z" />
+    <path
+        android:pathData="M54,64V44"
+        android:strokeColor="#12332D"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.4" />
+    <path
+        android:fillColor="#12332D"
+        android:pathData="M54,53C47.4,53 42.2,49.3 41.4,43C48.6,43 54,46.5 54,53Z" />
+    <path
+        android:fillColor="#12332D"
+        android:pathData="M54,48.5C60.1,48.5 65,45.2 65.8,39.7C59,39.7 54,43 54,48.5Z" />
+    <path
+        android:fillColor="#2B8A66"
+        android:pathData="M0,70Q54,50 108,70L108,108L0,108Z" />
+</vector>

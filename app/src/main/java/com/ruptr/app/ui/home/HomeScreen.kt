@@ -56,7 +56,10 @@ import com.ruptr.app.data.DailyCheckInPolicy
 import com.ruptr.app.data.DailyReflectionOutcome
 import com.ruptr.app.data.DailyReflectionPreferences
 import com.ruptr.app.data.UserStats
+import android.os.Build
 import com.ruptr.app.services.BlockModePreferences
+import com.ruptr.app.services.ProtectionPreferences
+import com.ruptr.app.services.ScreenContentClassifier
 import com.ruptr.app.ui.components.RuptrCard
 import com.ruptr.app.ui.components.RuptrPrimaryButton
 import com.ruptr.app.ui.components.RuptrSecondaryButton
@@ -127,6 +130,7 @@ fun HomeScreen(
             DawnHero(state.stats)
             BadgeNote(state.stats)
             ProtectionRow(state.protection, onOpenSettings)
+            ScreenGuardPrompt()
             WeekSection(state.activity, state.stats.bestStreak)
             DailyCheckInCard(
                 recordedOutcome = state.todayReflectionOutcome,
@@ -309,6 +313,45 @@ private fun ProtectionRow(status: ProtectionStatus, onOpenSettings: () -> Unit) 
                 text = "$layersOn of 3 layers",
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/**
+ * Screen Guard takes screenshots, so it is never switched on silently. Until the person turns
+ * it on, the home screen says so and explains what turning it on means.
+ */
+@Composable
+private fun ScreenGuardPrompt() {
+    val context = LocalContext.current.applicationContext
+    val available = remember {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && ScreenContentClassifier.isModelBundled(context)
+    }
+    var enabled by remember { mutableStateOf(ProtectionPreferences.screenGuardEnabled(context)) }
+    if (!available || enabled) return
+    RuptrCard(modifier = Modifier.padding(top = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+            Text(
+                text = "Screen Guard is off",
+                color = RuptrColor.PrimaryText,
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = "Turn it on to catch explicit video and images on screen, even when no search " +
+                    "led to them. RUPTR checks a screenshot every few seconds on this phone and " +
+                    "discards it straight away. Nothing is saved or sent.",
+                modifier = Modifier.padding(top = 6.dp),
+                color = RuptrColor.MutedText,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            RuptrSecondaryButton(
+                text = "Turn on Screen Guard",
+                onClick = {
+                    ProtectionPreferences.setScreenGuardEnabled(context, true)
+                    enabled = true
+                },
+                modifier = Modifier.padding(top = 14.dp),
             )
         }
     }

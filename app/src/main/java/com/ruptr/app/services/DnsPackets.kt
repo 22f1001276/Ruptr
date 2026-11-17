@@ -116,6 +116,69 @@ internal object DnsPackets {
         )
     }
 
+    /**
+     * Builds a one-question query for [domain] that reuses the transaction ID of [template], so
+     * the upstream reply can be matched to the lookup that caused it.
+     */
+    fun buildQuery(template: ByteArray, domain: String, type: Int): ByteArray? {
+        val labels = domain.trimEnd('.').split('.')
+        if (template.size < 2 || labels.any { it.isEmpty() || it.length > 63 }) return null
+        val query = ByteArray(DNS_HEADER_BYTES + labels.sumOf { it.length + 1 } + 1 + 4)
+        query[0] = template[0]
+        query[1] = template[1]
+        writeU16(query, 2, 0x0100)
+        writeU16(query, 4, 1)
+        var offset = DNS_HEADER_BYTES
+        labels.forEach { label ->
+            query[offset++] = label.length.toByte()
+            label.toByteArray(StandardCharsets.US_ASCII).copyInto(query, offset)
+            offset += label.length
+        }
+        query[offset++] = 0
+        writeU16(query, offset, type)
+        writeU16(query, offset + 2, 1)
+        return query
+    }
+
+    /** The address records of [type] (1 = A, 28 = AAAA) in a successful reply, in order. */
+    fun parseAddressAnswers(message: ByteArray, type: Int): List<ByteArray> {
+        if (message.size < DNS_HEADER_BYTES || readU16(message, 2) and 0x000F != 0) return emptyList()
+        val addressBytes = if (type == 28) 16 else 4
+        var cursor = DNS_HEADER_BYTES
+        repeat(readU16(message, 4)) {
+            cursor = (skipName(message, cursor) ?: return emptyList()) + 4
+        }
+        val addresses = mutableListOf<ByteArray>()
+        repeat(readU16(message, 6)) {
+            cursor = skipName(message, cursor) ?: return addresses
+            if (cursor + 10 > message.size) return addresses
+            val recordType = readU16(message, cursor)
+            val dataBytes = readU16(message, cursor + 8)
+            cursor += 10
+            if (cursor + dataBytes > message.size) return addresses
+            if (recordType == type && dataBytes == addressBytes) {
+                addresses += message.copyOfRange(cursor, cursor + dataBytes)
+            }
+            cursor += dataBytes
+        }
+        return addresses
+    }
+
+    /** Returns the offset just past a possibly compressed name, or null if it is malformed. */
+    private fun skipName(message: ByteArray, start: Int): Int? {
+        var cursor = start
+        while (cursor < message.size) {
+            val length = unsigned(message[cursor])
+            when {
+                length == 0 -> return cursor + 1
+                length and 0xC0 == 0xC0 -> return (cursor + 2).takeIf { it <= message.size }
+                length > 63 -> return null
+                else -> cursor += length + 1
+            }
+        }
+        return null
+    }
+
     fun nxdomainResponse(query: ByteArray, question: Question): ByteArray = response(query, question, rCode = 3)
 
     fun servfailResponse(query: ByteArray, question: Question): ByteArray = response(query, question, rCode = 2)

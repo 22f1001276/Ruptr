@@ -9,8 +9,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.ruptr.app.services.ProtectionPreferences
+import com.ruptr.app.services.ScreenContentClassifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +73,10 @@ fun ProtectionSettingsScreen(
         return
     }
 
+    val settingsContext = LocalContext.current
+    var strictDns by remember { mutableStateOf(ProtectionPreferences.strictDnsEnabled(settingsContext)) }
+    val privateDnsMessage = dnsShieldStatus.privateDnsMessage(strictDns)
+
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(color = RuptrColor.Void) {
             Row(
@@ -102,7 +112,7 @@ fun ProtectionSettingsScreen(
             LayerCard(
                 marker = "A",
                 title = "Accessibility",
-                detail = "Detects configured-browser domain and keyword triggers",
+                detail = "Watches browser address bars for blocked sites and searches",
                 isActive = accessibilityActive,
             )
             Spacer(Modifier.height(10.dp))
@@ -116,16 +126,39 @@ fun ProtectionSettingsScreen(
             LayerCard(
                 marker = "S",
                 title = "Search guard",
-                detail = "Stops protected explicit terms as they are entered",
+                detail = "Stops explicit searches in browsers and in app search boxes",
                 isActive = safeSearchActive,
             )
             Spacer(Modifier.height(10.dp))
+            ScreenGuardSetting()
+            Spacer(Modifier.height(10.dp))
             DnsShieldStatusCard(dnsShieldStatus)
+            if (privateDnsMessage != null) {
+                Spacer(Modifier.height(10.dp))
+                RuptrPrimaryButton(
+                    text = "Open Android network settings",
+                    onClick = {
+                        runCatching {
+                            settingsContext.startActivity(
+                                Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            StrictDnsSetting(
+                enabled = strictDns,
+                onChange = { checked ->
+                    strictDns = checked
+                    ProtectionPreferences.setStrictDnsEnabled(settingsContext, checked)
+                },
+            )
             
             Spacer(Modifier.height(24.dp))
             Text(
                 text = when {
-                    dnsShieldStatus.privateDnsWarning != null -> dnsShieldStatus.detail
+                    privateDnsMessage != null -> privateDnsMessage
                     vpnActive -> "DNS Shield is filtering standard DNS while normal traffic stays on your existing network. It also blocks the public Secure DNS providers that browsers use to go around DNS filtering, so keep browser Secure DNS and Android Private DNS off or on Automatic."
                     vpnRunning -> dnsShieldStatus.detail
                     coordinatorActive -> "Coordinator is running. Enable each detector separately so its indicator can turn active."
@@ -179,6 +212,107 @@ fun ProtectionSettingsScreen(
                 onClick = onToggleSafeSearch,
             )
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Screen Guard is the only layer that takes screenshots, so it is off until the person reads
+ * what it does here and turns it on. It sits with the other layers, not at the end of the page.
+ */
+@Composable
+private fun ScreenGuardSetting() {
+    val context = LocalContext.current.applicationContext
+    val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    val modelInstalled = remember { ScreenContentClassifier.isModelBundled(context) }
+    val available = supported && modelInstalled
+    var enabled by remember { mutableStateOf(ProtectionPreferences.screenGuardEnabled(context)) }
+    RuptrCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Screen Guard",
+                        color = RuptrColor.PrimaryText,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = when {
+                            !supported -> "Needs Android 11 or newer"
+                            !modelInstalled -> "Not included in this build"
+                            enabled -> "On"
+                            else -> "Off. Turn on to catch explicit video and images."
+                        },
+                        color = if (available && enabled) RuptrColor.Win else RuptrColor.MutedText,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Switch(
+                    checked = available && enabled,
+                    enabled = available,
+                    onCheckedChange = { checked ->
+                        enabled = checked
+                        ProtectionPreferences.setScreenGuardEnabled(context, checked)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = RuptrColor.Fire,
+                        checkedThumbColor = RuptrColor.OnAccent,
+                    ),
+                )
+            }
+            Text(
+                text = "Checks what is on screen every few seconds with a model on this phone, so " +
+                    "explicit video and images are caught even when no search led to them. Each " +
+                    "screenshot is discarded straight after it is checked; none is saved or sent. " +
+                    "Private tabs and protected video look blank to it, and it uses more battery.",
+                modifier = Modifier.padding(top = 10.dp),
+                color = RuptrColor.MutedText,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/**
+ * Strict mode trades reliability for coverage, and can take the connection down, so it is a
+ * choice with its consequence written next to the switch.
+ */
+@Composable
+private fun StrictDnsSetting(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    RuptrCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Strict DNS mode",
+                    modifier = Modifier.weight(1f),
+                    color = RuptrColor.PrimaryText,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = RuptrColor.Fire,
+                        checkedThumbColor = RuptrColor.OnAccent,
+                    ),
+                )
+            }
+            Text(
+                text = "Blocks secure-DNS providers so a browser or Android Private DNS cannot go " +
+                    "around the shield. If either is set to a provider, the internet stops " +
+                    "working until you set it to Automatic.",
+                modifier = Modifier.padding(top = 8.dp),
+                color = RuptrColor.MutedText,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

@@ -40,4 +40,19 @@ class EncryptedDnsHostsTest {
         assertNull(DnsShieldStatus(DnsShieldConnectionState.OFF, privateDnsHost = "dns.google").privateDnsWarning)
         assertNull(DnsShieldStatus(DnsShieldConnectionState.ACTIVE).privateDnsWarning)
     }
+
+    @Test
+    fun `a shield that Private DNS is bypassing does not count as filtering`() {
+        assertTrue(DnsShieldStatus(DnsShieldConnectionState.ACTIVE).isFiltering)
+        assertFalse(DnsShieldStatus(DnsShieldConnectionState.ACTIVE, privateDnsHost = "dns.adguard-dns.com").isFiltering)
+    }
+
+    @Test
+    fun `explains the bypass by default and the outage in strict mode`() {
+        val status = DnsShieldStatus(DnsShieldConnectionState.ACTIVE, privateDnsHost = "dns.adguard-dns.com")
+
+        assertTrue(status.privateDnsMessage(strictMode = false)!!.contains("skip DNS Shield"))
+        assertTrue(status.privateDnsMessage(strictMode = true)!!.contains("internet will not work"))
+        assertNull(DnsShieldStatus(DnsShieldConnectionState.ACTIVE).privateDnsMessage(strictMode = true))
+    }
 }
