@@ -62,6 +62,42 @@ internal object TamperGuardPolicy {
         return texts.any { text -> TAMPER_ACTIONS.any(text::contains) }
     }
 
+    /** Apps that show Android's or a store's uninstall confirmation. */
+    val UNINSTALL_PROMPT_PACKAGES = setOf(
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.samsung.android.packageinstaller",
+        "com.android.vending",
+    )
+
+    /**
+     * The confirmation that removes RUPTR, wherever the uninstall started. Always guarded while
+     * the detector runs; the in-app reflection is the way through.
+     *
+     * In an installer the dialog's title is RUPTR's name. A launcher's own dialog is only taken
+     * when a single line names both the action and RUPTR ("Uninstall RUPTR?"), because the home
+     * screen shows RUPTR's icon label next to another app's long-press "Uninstall" option.
+     */
+    fun isUninstallPrompt(
+        packageName: String,
+        screenTexts: List<String>,
+        appLabel: String,
+        launcherPackages: Set<String>,
+    ): Boolean {
+        val pkg = packageName.lowercase(Locale.ROOT)
+        val app = appLabel.trim().lowercase(Locale.ROOT)
+        if (app.isEmpty()) return false
+        val texts = screenTexts.map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty)
+        val appWord = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(app)}(?![\\p{L}\\p{N}])")
+        val namesBoth = texts.any { text -> text.contains("uninstall") && appWord.containsMatchIn(text) }
+        return when (pkg) {
+            in UNINSTALL_PROMPT_PACKAGES -> namesBoth ||
+                (texts.any { it == app } && texts.any { it.contains("uninstall") })
+            in launcherPackages -> namesBoth
+            else -> false
+        }
+    }
+
     /** Button and dialog wording for leaving, stopping or demoting the app. */
     private val TAMPER_ACTIONS = listOf(
         "force stop",

@@ -45,6 +45,7 @@ import com.ruptr.app.ui.overlay.InterventionScreen
 import com.ruptr.app.ui.overlay.SupportEscalationScreen
 import com.ruptr.app.ui.overlay.UrgeCheckInScreen
 import com.ruptr.app.ui.settings.SettingsMenuScreen
+import com.ruptr.app.ui.settings.RuptrUninstall
 import com.ruptr.app.ui.settings.ProtectionSettingsScreen
 import com.ruptr.app.ui.settings.FocusToolsScreen
 import com.ruptr.app.ui.settings.SupportPlanScreen
@@ -359,16 +360,7 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
         composable(RuptrRoute.UNINSTALL_REFLECTION) {
             UninstallReflectionScreen(
                 plan = RecoveryPreferences.supportPlan(context),
-                onOpenAndroidAppSettings = {
-                    // The reflection is the deliberate way out, so Tamper Guard stands aside briefly.
-                    ProtectionPreferences.grantTamperPass(context)
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
-                    )
-                },
+                onUninstall = { RuptrUninstall.start(context) },
                 onBack = navController::popBackStack,
             )
         }

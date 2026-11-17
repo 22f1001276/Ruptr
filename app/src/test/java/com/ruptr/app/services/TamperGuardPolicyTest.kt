@@ -45,6 +45,30 @@ class TamperGuardPolicyTest {
         assertFalse(isTamper("com.android.settings", "Uninstall apps like RUPTR from here", "Force stop"))
     }
 
+    private val launchers = setOf("com.android.launcher3")
+
+    private fun isUninstall(packageName: String, vararg texts: String) =
+        TamperGuardPolicy.isUninstallPrompt(packageName, texts.toList(), "RUPTR", launchers)
+
+    @Test
+    fun `catches RUPTR's uninstall prompt from installers, store and launcher dialogs`() {
+        assertTrue(isUninstall("com.google.android.packageinstaller", "RUPTR", "Do you want to uninstall this app?", "Cancel", "OK"))
+        assertTrue(isUninstall("com.android.packageinstaller", "Uninstall RUPTR?", "Cancel", "Uninstall"))
+        assertTrue(isUninstall("com.android.vending", "Do you want to uninstall RUPTR?", "Cancel", "Uninstall"))
+        assertTrue(isUninstall("com.android.launcher3", "Uninstall \"RUPTR\"?", "Cancel", "Uninstall"))
+    }
+
+    @Test
+    fun `leaves other apps' uninstalls and the home screen alone`() {
+        assertFalse(isUninstall("com.google.android.packageinstaller", "Chrome", "Do you want to uninstall this app?"))
+        // Long-pressing another icon shows "Uninstall" while RUPTR's own icon label is on screen.
+        assertFalse(isUninstall("com.android.launcher3", "RUPTR", "YouTube", "App info", "Uninstall"))
+        assertFalse(isUninstall("com.android.launcher3", "Uninstall Chrome?", "RUPTR"))
+        // RUPTR inside another word is not RUPTR.
+        assertFalse(isUninstall("com.android.launcher3", "Uninstall RUPTRX?"))
+        assertFalse(isUninstall("com.whatsapp", "Uninstall RUPTR?"))
+    }
+
     @Test
     fun `only watches system settings and installers`() {
         assertFalse(isTamper("com.android.chrome", "RUPTR", "Uninstall", "Use RUPTR browser detector"))

@@ -9,8 +9,11 @@ import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
 import com.ruptr.app.R
+import com.ruptr.app.ui.settings.UninstallGuardActivity
 import com.ruptr.app.data.BlocklistManager
 import com.ruptr.app.ui.blockmode.BlockModeActivity
 import com.ruptr.app.ui.overlay.OverlayActivity
@@ -49,6 +52,18 @@ class RuptrAccessibilityService : AccessibilityService() {
     private var screenGuard: ScreenGuard? = null
 
     private var pendingTamperScan: Runnable? = null
+
+    /** Home screen apps, whose own uninstall dialog some OEM launchers (Vivo, Xiaomi) show. */
+    private val launcherPackages: Set<String> by lazy {
+        runCatching {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName?.lowercase() }
+                .filterNot { it == packageName.lowercase() }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
 
     @Volatile
     private var pendingQuery = ""
@@ -98,7 +113,7 @@ class RuptrAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         screenGuard?.onScreenActivity()
         val packageName = event.packageName?.toString()?.lowercase().orEmpty()
-        if (packageName in TamperGuardPolicy.GUARDED_PACKAGES) scheduleTamperScan(event, packageName)
+        if (isGuardedSystemPackage(packageName)) scheduleTamperScan(event, packageName)
         val isMonitoredPackage = packageName in monitoredPackages()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isMonitoredPackage) {
             // Do not let a query typed just before Home, Recents, or another app open an overlay
@@ -330,16 +345,28 @@ class RuptrAccessibilityService : AccessibilityService() {
         return candidates.firstOrNull(SearchVerticalPolicy::isImageOrVideoSearch)?.let { "vertical:$it" }
     }
 
+    /** System screens that can remove or switch off RUPTR: settings, installers, store and launcher. */
+    private fun isGuardedSystemPackage(packageName: String): Boolean =
+        packageName in TamperGuardPolicy.GUARDED_PACKAGES ||
+            packageName in TamperGuardPolicy.UNINSTALL_PROMPT_PACKAGES ||
+            packageName in launcherPackages
+
     /**
-     * Tamper Guard. Settings fires many content events while a page builds, so they are
-     * coalesced into one read of the settled window. Only short node labels are read, and only
-     * in the system apps that host RUPTR's own settings pages.
+     * Uninstall Guard (always on) and Tamper Guard (opt-in). Settings fires many content events
+     * while a page builds, so they are coalesced into one read of the settled window. Only short
+     * node labels are read, and only in the system apps that can remove RUPTR. The launcher is
+     * read only when a window or dialog opens, not as its home screen scrolls.
      */
     private fun scheduleTamperScan(event: AccessibilityEvent, packageName: String) {
+        val isLauncher = packageName in launcherPackages
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            (isLauncher || event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
         ) return
-        if (!ProtectionPreferences.tamperGuardEnabled(this) || ProtectionPreferences.hasTamperPass(this)) return
+        if (ProtectionPreferences.hasTamperPass(this)) return
+        val tamperGuardApplies = ProtectionPreferences.tamperGuardEnabled(this) &&
+            packageName in TamperGuardPolicy.GUARDED_PACKAGES
+        val uninstallGuardApplies = packageName in TamperGuardPolicy.UNINSTALL_PROMPT_PACKAGES || isLauncher
+        if (!tamperGuardApplies && !uninstallGuardApplies) return
         if (pendingTamperScan != null) return
         val scan = Runnable {
             pendingTamperScan = null
@@ -353,10 +380,24 @@ class RuptrAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         try {
             if (root.packageName?.toString()?.lowercase() != packageName) return
+            if (ProtectionPreferences.hasTamperPass(this)) return
+            val labels = readScreenLabels(root)
+            val appLabel = getString(R.string.app_name)
+
+            if (TamperGuardPolicy.isUninstallPrompt(packageName, labels, appLabel, launcherPackages)) {
+                if (!triggerGate.shouldTrigger("uninstall:$packageName")) return
+                // Close the prompt first so it is not waiting behind the reflection, then offer the
+                // deliberate route, which reopens it once every step is done.
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                runCatching { startActivity(UninstallGuardActivity.intent(applicationContext)) }
+                return
+            }
+
+            if (!ProtectionPreferences.tamperGuardEnabled(this)) return
             val isTamperScreen = TamperGuardPolicy.isTamperScreen(
                 packageName = packageName,
-                screenTexts = readScreenLabels(root),
-                appLabel = getString(R.string.app_name),
+                screenTexts = labels,
+                appLabel = appLabel,
                 serviceLabel = getString(R.string.accessibility_service_label),
                 serviceDescription = getString(R.string.accessibility_service_description),
             )
