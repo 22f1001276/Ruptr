@@ -1,5 +1,12 @@
 package com.ruptr.app.ui.theme
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -220,6 +227,9 @@ fun RuptrTheme(content: @Composable () -> Unit) {
 
     SideEffect {
         (view.context as? android.app.Activity)?.window?.let { window ->
+            // The XML theme starts every window dark. Follow the chosen theme so no screen shows
+            // the dark window behind light-theme text.
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.background.toArgb()))
             window.statusBarColor = palette.background.toArgb()
             window.navigationBarColor = palette.background.toArgb()
             val controller = WindowCompat.getInsetsController(window, view)
@@ -229,6 +239,25 @@ fun RuptrTheme(content: @Composable () -> Unit) {
     }
 
     CompositionLocalProvider(LocalRuptrPalette provides palette) {
-        MaterialTheme(colorScheme = colorScheme, typography = RuptrTypography, content = content)
+        MaterialTheme(colorScheme = colorScheme, typography = RuptrTypography) {
+            // Every screen sits on the theme's own background, so a screen that does not paint
+            // one itself still gets the right backdrop and readable default text colour.
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = palette.background,
+                contentColor = palette.primaryText,
+            ) {
+                // The background runs edge to edge behind the status and navigation bars, but
+                // content starts below them (and above the keyboard). Padding here consumes the
+                // insets, so a screen that pads for them itself, or a Scaffold, adds no second gap.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing),
+                ) {
+                    content()
+                }
+            }
+        }
     }
 }

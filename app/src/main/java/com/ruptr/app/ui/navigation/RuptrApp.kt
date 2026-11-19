@@ -306,6 +306,9 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
         }
         composable(RuptrRoute.SETTINGS) {
             SettingsMenuScreen(
+                accessibilityActive = state.protection.accessibilityActive,
+                vpnActive = state.protection.vpnActive,
+                safeSearchActive = state.protection.safeSearchActive,
                 onBack = navController::popBackStack,
                 onNavigateToProtection = { navController.navigate(RuptrRoute.SETTINGS_PROTECTION) },
                 onNavigateToFocus = { navController.navigate(RuptrRoute.SETTINGS_FOCUS) },

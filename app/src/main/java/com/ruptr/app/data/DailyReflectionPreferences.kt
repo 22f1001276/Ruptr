@@ -66,10 +66,11 @@ object DailyReflectionPreferences {
         )
     }
 
-    fun shouldSendReminder(context: Context): Boolean {
-        val signals = todaySignals(context)
-        return !signals.explicitIntervention && signals.outcome == null
-    }
+    /**
+     * Remind until today has been reflected on. A day RUPTR stepped in is not skipped: that is
+     * the day "I overcame it" can be recorded and the streak kept.
+     */
+    fun shouldSendReminder(context: Context): Boolean = todaySignals(context).outcome == null
 
     private fun todayKey(): Long = LocalDate.now().toEpochDay()
 
