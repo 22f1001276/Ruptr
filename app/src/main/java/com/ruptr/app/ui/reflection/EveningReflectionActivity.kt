@@ -16,6 +16,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import com.ruptr.app.data.DailyQuotes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,8 +118,9 @@ private fun ReflectionAlreadyLoggedScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(RuptrColor.Void)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 44.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         Column {
             SectionLabel("Evening reflection")
@@ -128,6 +140,8 @@ private fun ReflectionAlreadyLoggedScreen(
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(24.dp))
+            QuoteOfTheDay()
         }
         RuptrSecondaryButton(text = "Close", onClick = onFinish)
     }
@@ -144,8 +158,9 @@ private fun EveningReflectionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(RuptrColor.Void)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 44.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         Column {
             SectionLabel("Evening reflection")
@@ -161,6 +176,8 @@ private fun EveningReflectionScreen(
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Spacer(Modifier.height(22.dp))
+            QuoteOfTheDay()
             if (signals.explicitIntervention || signals.panicUsed) {
                 Text(
                     text = if (signals.explicitIntervention) {
@@ -202,6 +219,47 @@ private fun EveningReflectionScreen(
             text = if (saving) "Saving reflection" else "Not tonight",
             onClick = onNotTonight,
         )
+    }
+}
+
+/** Tonight's quote: the same one the 8 PM notification showed. */
+@Composable
+private fun QuoteOfTheDay() {
+    val quote = remember { DailyQuotes.today() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(RuptrColor.Fire.copy(alpha = 0.08f))
+            .height(IntrinsicSize.Min),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(RuptrColor.Fire),
+        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(
+                text = "Tonight’s thought",
+                color = RuptrColor.Fire,
+                style = MaterialTheme.typography.labelMedium,
+            )
+            Text(
+                text = "“${quote.text}”",
+                modifier = Modifier.padding(top = 6.dp),
+                color = RuptrColor.PrimaryText,
+                style = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+            )
+            quote.author?.let { author ->
+                Text(
+                    text = "— $author",
+                    modifier = Modifier.padding(top = 6.dp),
+                    color = RuptrColor.MutedText,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 

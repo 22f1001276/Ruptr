@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Opens Android's own uninstall prompt for RUPTR after the in-app reflection. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Lets the 8 PM reflection reminder arrive on the minute; the user allows it in
+         Android's "Alarms & reminders" page. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <queries>
         <intent>
@@ -116,7 +119,15 @@
         </receiver>
         <receiver
             android:name=".services.EveningReflectionReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <!-- Keep the reminder on the phone's local 8 PM after a clock or time-zone change,
+                 and switch to an exact alarm as soon as the user allows one. -->
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".widgets.RuptrPanicWidgetProvider"
             android:exported="false"
