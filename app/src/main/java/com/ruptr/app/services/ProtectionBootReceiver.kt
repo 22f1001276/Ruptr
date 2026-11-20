@@ -10,6 +10,8 @@ import com.ruptr.app.data.BlocklistRefreshScheduler
 class ProtectionBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in RESTORE_ACTIONS) return
+        // If the detector was switched off for a safe app, keep reminding after a restart.
+        DetectorStepAside.remindIfStillOff(context)
         EveningReflectionScheduler.scheduleNext(context)
         BlocklistRefreshScheduler.schedule(context)
         if (!ProtectionPreferences.dnsShieldEnabled(context)) return

@@ -45,6 +45,7 @@ import com.ruptr.app.ui.overlay.InterventionScreen
 import com.ruptr.app.ui.overlay.SupportEscalationScreen
 import com.ruptr.app.ui.overlay.UrgeCheckInScreen
 import com.ruptr.app.ui.settings.SettingsMenuScreen
+import com.ruptr.app.ui.settings.SafeAppsScreen
 import com.ruptr.app.ui.settings.RuptrUninstall
 import com.ruptr.app.ui.settings.ProtectionSettingsScreen
 import com.ruptr.app.ui.settings.FocusToolsScreen
@@ -75,6 +76,7 @@ object RuptrRoute {
     const val SETTINGS_FOCUS = "settings_focus"
     const val SETTINGS_SUPPORT = "settings_support"
     const val SETTINGS_DETECTION = "settings_detection"
+    const val SETTINGS_SAFE_APPS = "settings_safe_apps"
     const val SETTINGS_APPEARANCE = "settings_appearance"
     const val UNINSTALL_REFLECTION = "uninstallreflection"
 }
@@ -314,6 +316,7 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
                 onNavigateToFocus = { navController.navigate(RuptrRoute.SETTINGS_FOCUS) },
                 onNavigateToSupport = { navController.navigate(RuptrRoute.SETTINGS_SUPPORT) },
                 onNavigateToDetection = { navController.navigate(RuptrRoute.SETTINGS_DETECTION) },
+                onNavigateToSafeApps = { navController.navigate(RuptrRoute.SETTINGS_SAFE_APPS) },
                 onNavigateToAppearance = { navController.navigate(RuptrRoute.SETTINGS_APPEARANCE) },
             )
         }
@@ -347,6 +350,9 @@ fun RuptrApp(mainViewModel: MainViewModel = viewModel()) {
                 onAddPanicWidget = { requestPanicWidget(context) },
                 onOpenAccessibilitySettings = openAccessibilitySettings,
             )
+        }
+        composable(RuptrRoute.SETTINGS_SAFE_APPS) {
+            SafeAppsScreen(onBack = navController::popBackStack)
         }
         composable(RuptrRoute.SETTINGS_SUPPORT) {
             SupportPlanScreen(onBack = navController::popBackStack)

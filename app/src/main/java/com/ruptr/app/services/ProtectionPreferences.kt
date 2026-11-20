@@ -106,7 +106,7 @@ object ProtectionPreferences {
     }
 
     /** Apps that offer to open any web link, which is what makes an app a browser. */
-    private fun installedBrowsers(context: Context): Set<String> = runCatching {
+    internal fun installedBrowsers(context: Context): Set<String> = runCatching {
         val anyWebLink = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
             .addCategory(Intent.CATEGORY_BROWSABLE)
         @Suppress("DEPRECATION")
@@ -250,6 +250,8 @@ object ProtectionPreferences {
             .putStringSet(KEY_REMOVED_BROWSERS, installedBrowsers(context) - chosen)
             .apply()
         monitoredCache = null
+        // A newly monitored app may have been on the safe list; it can no longer be.
+        SafeApps.changed(context)
     }
 
     fun saveBlockedKeywords(context: Context, keywords: Set<String>) {
@@ -281,6 +283,8 @@ object ProtectionPreferences {
             .apply()
         userBlockedDomainCache = emptySet()
         monitoredCache = null
+        // A newly monitored app may have been on the safe list; it can no longer be.
+        SafeApps.changed(context)
     }
 
     @Volatile
