@@ -82,7 +82,9 @@ object BlockModePreferences {
             normalized in systemPackages ||
             isHomePackage(context, normalized) ||
             normalized in whitelistedPackages(context) ||
-            normalized in essentialSystemPackages(context)
+            normalized in essentialSystemPackages(context) ||
+            // Payments and essentials stay reachable during Block Mode.
+            SafeApps.isSafe(context, normalized)
     }
 
     private fun recommendedInstalledPackages(context: Context): Set<String> {

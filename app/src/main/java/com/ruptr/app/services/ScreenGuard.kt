@@ -91,7 +91,10 @@ internal class ScreenGuard(
         if (stopped || modelUnusable || !ProtectionPreferences.screenGuardEnabled(service)) return
         if (powerManager?.isInteractive == false) return
         val packageName = foregroundPackage() ?: return
-        if (ScreenGuardPolicy.isExcludedPackage(packageName, service.packageName, homePackages)) {
+        if (
+            ScreenGuardPolicy.isExcludedPackage(packageName, service.packageName, homePackages) ||
+            SafeApps.isSafe(service, packageName)
+        ) {
             policy.reset()
             return
         }

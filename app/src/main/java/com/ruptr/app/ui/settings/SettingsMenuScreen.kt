@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.GppMaybe
@@ -73,6 +74,7 @@ fun SettingsMenuScreen(
     onNavigateToFocus: () -> Unit,
     onNavigateToSupport: () -> Unit,
     onNavigateToDetection: () -> Unit,
+    onNavigateToSafeApps: () -> Unit,
     onNavigateToAppearance: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -147,6 +149,14 @@ fun SettingsMenuScreen(
                     title = "Detection & privacy",
                     summary = "Blocked sites, keywords and the on-device model",
                     onClick = onNavigateToDetection,
+                )
+                GroupDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.AccountBalanceWallet,
+                    tint = RuptrColor.Fire,
+                    title = "Safe apps",
+                    summary = "Banking, UPI and shopping apps RUPTR stays out of",
+                    onClick = onNavigateToSafeApps,
                 )
                 GroupDivider()
                 SettingsRow(

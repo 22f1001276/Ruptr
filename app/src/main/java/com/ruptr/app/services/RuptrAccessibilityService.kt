@@ -76,6 +76,8 @@ class RuptrAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // Connected again, whether RUPTR resumed itself or the user switched it on: not paused.
+        DetectorStepAside.onDetectorConnected(applicationContext)
         detectorBound = true
         blocklistReady = false
         publishDetectorActive(false)
@@ -111,8 +113,12 @@ class RuptrAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        screenGuard?.onScreenActivity()
         val packageName = event.packageName?.toString()?.lowercase().orEmpty()
+        if (SafeApps.isSafe(this, packageName)) {
+            onSafeAppEvent(event, packageName)
+            return
+        }
+        screenGuard?.onScreenActivity()
         if (isGuardedSystemPackage(packageName)) scheduleTamperScan(event, packageName)
         val isMonitoredPackage = packageName in monitoredPackages()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isMonitoredPackage) {
@@ -343,6 +349,23 @@ class RuptrAccessibilityService : AccessibilityService() {
     private fun findBlockedSearchVertical(candidates: List<String>): String? {
         if (!ProtectionPreferences.imageSearchBlockEnabled(this)) return null
         return candidates.firstOrNull(SearchVerticalPolicy::isImageOrVideoSearch)?.let { "vertical:$it" }
+    }
+
+    /**
+     * Banking, UPI and shopping apps: nothing in them is read, scored or acted on. For the apps the
+     * user marked as refusing any accessibility service, the detector also switches itself off
+     * with Android's ordinary disableSelf() and leaves a reminder to switch it back on.
+     */
+    private fun onSafeAppEvent(event: AccessibilityEvent, packageName: String) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        // Leaving a browser for a safe app must not let delayed browser work fire over it.
+        browserForegroundGate.leave()
+        cancelPendingDetectionWork()
+        if (DetectorStepAside.appliesTo(this, packageName)) {
+            // The reminder goes up first, so the user always has a way back.
+            DetectorStepAside.onSwitchingOff(applicationContext, packageName)
+            disableSelf()
+        }
     }
 
     /** System screens that can remove or switch off RUPTR: settings, installers, store and launcher. */

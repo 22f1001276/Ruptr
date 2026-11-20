@@ -4,7 +4,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
@@ -70,6 +72,13 @@ class RuptrVpnService : VpnService() {
     @Volatile
     private var isRunning = false
     private var tunnel: ParcelFileDescriptor? = null
+
+    /** Safe apps left out of the current tunnel. */
+    @Volatile
+    private var excludedPackages: Set<String> = emptySet()
+
+    /** Tunnel rebuilds run here, never on the DNS packet pool, which rejects work when busy. */
+    private val controlExecutor = Executors.newSingleThreadExecutor()
     private var tunnelInput: FileInputStream? = null
     private var tunnelOutput: FileOutputStream? = null
     private var connectivityManager: ConnectivityManager? = null
@@ -122,6 +131,11 @@ class RuptrVpnService : VpnService() {
             return START_NOT_STICKY
         }
 
+        if (intent?.action == ACTION_RELOAD) {
+            if (isRunning) controlExecutor.execute(::reloadTunnel)
+            return START_STICKY
+        }
+
         if (!startupRequested || connectivityManager == null) {
             startWhenBlocklistIsReady()
         } else if (intent?.action == ACTION_START) {
@@ -149,6 +163,7 @@ class RuptrVpnService : VpnService() {
         stopShield()
         requestExecutor.shutdownNow()
         startupExecutor.shutdownNow()
+        controlExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -226,19 +241,7 @@ class RuptrVpnService : VpnService() {
                 return
             }
 
-            val builder = Builder()
-                .setSession("RUPTR DNS Shield")
-                .setMtu(MTU)
-                .addAddress(TUN_CLIENT_ADDRESS, 32)
-                .addAddress(TUN_CLIENT_IPV6_ADDRESS, 128)
-                // The virtual endpoints are always inside the tunnel. Supplying the physical
-                // resolver here was the old bypass: Private DNS could take a different path.
-                .addDnsServer(RuptrDnsEndpoint.IPV4_ADDRESS)
-                .addDnsServer(RuptrDnsEndpoint.IPV6_ADDRESS)
-                .addRoute(RuptrDnsEndpoint.IPV4_ADDRESS, 32)
-                .addRoute(RuptrDnsEndpoint.IPV6_ADDRESS, 128)
-                .setBlocking(true)
-            val descriptor = builder.establish()
+            val descriptor = tunnelBuilder().establish()
                 ?: error("Android did not establish the local DNS interface.")
 
             tunnel = descriptor
@@ -246,6 +249,8 @@ class RuptrVpnService : VpnService() {
             tunnelOutput = FileOutputStream(descriptor.fileDescriptor)
             tunnelGeneration.incrementAndGet()
             isRunning = true
+            shieldActive = true
+            registerPackageReceiver()
             Log.i(TAG, "DNS tunnel established")
             applyUpstream(initialUpstream)
             refreshUpstream()
@@ -256,6 +261,86 @@ class RuptrVpnService : VpnService() {
             publishStatus(DnsShieldStatus(DnsShieldConnectionState.ERROR))
             stopSelf()
         }
+    }
+
+    private fun tunnelBuilder(): Builder {
+        val builder = Builder()
+            .setSession("RUPTR DNS Shield")
+            .setMtu(MTU)
+            .addAddress(TUN_CLIENT_ADDRESS, 32)
+            .addAddress(TUN_CLIENT_IPV6_ADDRESS, 128)
+            // The virtual endpoints are always inside the tunnel. Supplying the physical
+            // resolver here was the old bypass: Private DNS could take a different path.
+            .addDnsServer(RuptrDnsEndpoint.IPV4_ADDRESS)
+            .addDnsServer(RuptrDnsEndpoint.IPV6_ADDRESS)
+            .addRoute(RuptrDnsEndpoint.IPV4_ADDRESS, 32)
+            .addRoute(RuptrDnsEndpoint.IPV6_ADDRESS, 128)
+            .setBlocking(true)
+        // Banking, UPI and shopping apps refuse to run behind a VPN. Safe apps use the phone's
+        // own network and DNS and never see this one. Browsers can never be on the list.
+        excludedPackages = SafeApps.effective(applicationContext).filterTo(mutableSetOf()) { pkg ->
+            runCatching { builder.addDisallowedApplication(pkg) }.isSuccess
+        }
+        return builder
+    }
+
+    /**
+     * Rebuilds the tunnel so its excluded apps match the current safe list. Android keeps the old
+     * interface until the new one is established, so DNS is never left unfiltered in between.
+     */
+    private fun reloadTunnel() {
+        if (!isRunning) return
+        val upstreamTarget = currentUpstream() ?: return
+        val descriptor = runCatching { tunnelBuilder().establish() }
+            .onFailure { Log.w(TAG, "Could not rebuild the DNS tunnel", it) }
+            .getOrNull() ?: return
+        synchronized(outputLock) {
+            runCatching { tunnelInput?.close() }
+            runCatching { tunnelOutput?.close() }
+            runCatching { tunnel?.close() }
+            tunnel = descriptor
+            tunnelInput = FileInputStream(descriptor.fileDescriptor)
+            tunnelOutput = FileOutputStream(descriptor.fileDescriptor)
+            // Replies still in flight for the old interface are discarded by generation.
+            tunnelGeneration.incrementAndGet()
+        }
+        Log.i(TAG, "DNS tunnel rebuilt; ${excludedPackages.size} safe apps excluded")
+        applyUpstream(upstreamTarget)
+        startPacketReader()
+    }
+
+    /** An install, update or removal can change which installed apps are safe or are browsers. */
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val pkg = intent.data?.schemeSpecificPart?.lowercase() ?: return
+            controlExecutor.execute {
+                SafeApps.invalidate()
+                val stillExcluded = SafeApps.effective(applicationContext)
+                if (stillExcluded != excludedPackages || pkg in excludedPackages || pkg in stillExcluded) {
+                    reloadTunnel()
+                }
+            }
+        }
+    }
+    private var packageReceiverRegistered = false
+
+    private fun registerPackageReceiver() {
+        if (packageReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        packageReceiverRegistered = runCatching {
+            ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.isSuccess
+    }
+
+    private fun unregisterPackageReceiver() {
+        if (!packageReceiverRegistered) return
+        runCatching { unregisterReceiver(packageReceiver) }
+        packageReceiverRegistered = false
     }
 
     private fun startPacketReader() {
@@ -624,6 +709,8 @@ class RuptrVpnService : VpnService() {
 
     private fun stopShield() {
         isRunning = false
+        shieldActive = false
+        unregisterPackageReceiver()
         tunnelGeneration.incrementAndGet()
         consecutiveUpstreamFailures.set(0)
         connectivityManager?.let { connectivity ->
@@ -719,6 +806,18 @@ class RuptrVpnService : VpnService() {
     companion object {
         private const val ACTION_START = "com.ruptr.app.vpn.START"
         private const val ACTION_STOP = "com.ruptr.app.vpn.STOP"
+        private const val ACTION_RELOAD = "com.ruptr.app.vpn.RELOAD"
+
+        @Volatile
+        private var shieldActive = false
+
+        /** Rebuilds a running shield so its excluded apps match the safe list. */
+        fun reload(context: Context) {
+            if (!shieldActive) return
+            runCatching {
+                context.startService(Intent(context, RuptrVpnService::class.java).setAction(ACTION_RELOAD))
+            }.onFailure { Log.w(TAG, "Could not ask DNS Shield to reload", it) }
+        }
         private const val CHANNEL_ID = "ruptr_dns_shield"
         private const val NOTIFICATION_ID = 102
         private const val DNS_PORT = 53
