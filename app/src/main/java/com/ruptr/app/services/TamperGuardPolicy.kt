@@ -98,6 +98,55 @@ internal object TamperGuardPolicy {
         }
     }
 
+    /**
+     * RUPTR's device admin page, where it can be deactivated (a step before uninstalling).
+     * RUPTR's App info page itself stays usable: storage, cache, notifications and permissions
+     * are there. Only the actions that remove or switch RUPTR off are guarded, through
+     * [isUninstallPrompt] and [isRemovalConfirmation].
+     */
+    fun isRemovalScreen(packageName: String, screenTexts: List<String>, appLabel: String): Boolean {
+        if (packageName.lowercase(Locale.ROOT) !in GUARDED_PACKAGES) return false
+        val app = appLabel.trim().lowercase(Locale.ROOT)
+        if (app.isEmpty()) return false
+        val texts = screenTexts.map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty)
+        return texts.any { it == app } && texts.any { it.contains("deactivate") }
+    }
+
+    /**
+     * A Settings confirmation that would switch RUPTR off: "Force stop?" (Android also turns off
+     * a force-stopped app's accessibility service) or clearing its data. The dialog does not name
+     * the app, so the caller also checks that RUPTR's own page is underneath with [isRuptrPage].
+     * Clear cache is not matched; it is harmless and stays free.
+     */
+    fun isRemovalConfirmation(packageName: String, dialogTexts: List<String>): Boolean {
+        if (packageName.lowercase(Locale.ROOT) !in GUARDED_PACKAGES) return false
+        val texts = dialogTexts.map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty)
+        if (texts.any { it.contains("cache") && !it.contains("data") && !it.contains("storage") }) return false
+        return texts.any { text -> REMOVAL_CONFIRMATIONS.any(text::contains) }
+    }
+
+    /** RUPTR's own page (App info or Storage): its name is the page title. */
+    fun isRuptrPage(screenTexts: List<String>, appLabel: String): Boolean {
+        val app = appLabel.trim().lowercase(Locale.ROOT)
+        return app.isNotEmpty() && screenTexts.any { it.trim().lowercase(Locale.ROOT) == app }
+    }
+
+    /** What the quick text search asks a Settings window for, beyond RUPTR's own name. */
+    val REMOVAL_QUERIES = listOf("uninstall", "deactivate", "force stop", "data", "storage", "deleted")
+
+    /** Titles of the confirmations that force-stop RUPTR or wipe its data. */
+    private val REMOVAL_CONFIRMATIONS = listOf(
+        "force stop?",
+        "delete app data",
+        "clear app data",
+        "clear data?",
+        "clear storage?",
+        "delete data?",
+        // The message, not the title: Vivo titles it "Clear data", the same words as the
+        // Storage page's own button, and explains "...will be deleted and cannot be retrieved."
+        "will be deleted",
+    )
+
     /** Button and dialog wording for leaving, stopping or demoting the app. */
     private val TAMPER_ACTIONS = listOf(
         "force stop",

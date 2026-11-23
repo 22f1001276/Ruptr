@@ -203,11 +203,11 @@ fun ProtectionSettingsScreen(
                 title = "Tamper Guard",
                 checked = tamperGuard,
                 enabled = accessibilityActive || tamperGuard,
-                detail = "Sends you back from the Android screens that turn RUPTR off: its " +
-                    "accessibility page, App info (Force stop, Uninstall), device admin and the " +
-                    "uninstall prompt. The rest of Settings works as usual. To leave on purpose, " +
-                    "use Pause or remove RUPTR in Appearance & Account. Needs the accessibility " +
-                    "detector.",
+                detail = "Also sends you back from the detector's own page in Android's " +
+                    "accessibility settings, where it can be switched off. Uninstalling, Force " +
+                    "stop and clearing RUPTR's data always go through the pause first, with or without this. " +
+                    "The rest of Settings works as usual. To leave on purpose, use Pause or " +
+                    "remove RUPTR in Appearance & Account. Needs the accessibility detector.",
                 onChange = { checked ->
                     if (checked) {
                         tamperGuard = true

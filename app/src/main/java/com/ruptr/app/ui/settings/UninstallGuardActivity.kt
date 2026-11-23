@@ -4,9 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ruptr.app.data.RecoveryPreferences
@@ -23,7 +27,19 @@ class UninstallGuardActivity : ComponentActivity() {
         enableEdgeToEdge()
         // The screen shows the user's own goal and reminder.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Back never closes the reflection: a stray Back (including the one RUPTR uses to close
+        // Android's uninstall prompt) must not skip it. "Keep RUPTR" is the way out.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = Unit
+        })
         setContent {
+            // Two frames after the first composition the screen is drawn; the detector then lifts
+            // its instant cover.
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                withFrameNanos { }
+                onShown?.invoke()
+            }
             RuptrTheme {
                 UninstallReflectionScreen(
                     plan = RecoveryPreferences.supportPlan(applicationContext),
@@ -31,15 +47,27 @@ class UninstallGuardActivity : ComponentActivity() {
                         RuptrUninstall.start(this)
                         finishAndRemoveTask()
                     },
-                    onBack = ::finishAndRemoveTask,
+                    onBack = {
+                        keptAt = SystemClock.uptimeMillis()
+                        finishAndRemoveTask()
+                    },
                 )
             }
         }
     }
 
     companion object {
+        /** Called once the reflection is on screen; set by the detector while it runs. */
+        @Volatile
+        var onShown: (() -> Unit)? = null
+
+        /** When the user last chose "Keep RUPTR" (uptime), to close a leftover prompt quietly. */
+        @Volatile
+        var keptAt: Long = 0L
+
         fun intent(context: Context): Intent = Intent(context, UninstallGuardActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            // No slide-in: it should be on screen the instant the uninstall prompt is gone.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
 }
 
