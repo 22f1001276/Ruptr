@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -53,6 +54,15 @@ class RuptrAccessibilityService : AccessibilityService() {
 
     private var pendingTamperScan: Runnable? = null
 
+    /** An uninstall prompt is being replaced; further events for it are ignored. */
+    private var uninstallInterceptPending = false
+
+    /** The instant cover shown over an uninstall prompt. */
+    private var uninstallShield: UninstallShield? = null
+
+    /** When the prompt's window event arrived, to log how long replacing it took. */
+    private var uninstallPromptSeenAt = 0L
+
     /** Home screen apps, whose own uninstall dialog some OEM launchers (Vivo, Xiaomi) show. */
     private val launcherPackages: Set<String> by lazy {
         runCatching {
@@ -78,6 +88,9 @@ class RuptrAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         // Connected again, whether RUPTR resumed itself or the user switched it on: not paused.
         DetectorStepAside.onDetectorConnected(applicationContext)
+        uninstallShield?.hide()
+        uninstallShield = UninstallShield(this)
+        UninstallGuardActivity.onShown = { mainHandler.post(::onUninstallReflectionShown) }
         detectorBound = true
         blocklistReady = false
         publishDetectorActive(false)
@@ -85,7 +98,7 @@ class RuptrAccessibilityService : AccessibilityService() {
         // an intervention can still appear after idle time or a process reclaim.
         runCatching { RuptrForegroundService.start(applicationContext) }
         queryRiskClassifier = OnDeviceExplicitContentClassifier()
-        screenGuard?.stop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) screenGuard?.stop()
         screenGuard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ScreenGuard(this) { launchInterruption() }
         } else {
@@ -118,7 +131,7 @@ class RuptrAccessibilityService : AccessibilityService() {
             onSafeAppEvent(event, packageName)
             return
         }
-        screenGuard?.onScreenActivity()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) screenGuard?.onScreenActivity()
         if (isGuardedSystemPackage(packageName)) scheduleTamperScan(event, packageName)
         val isMonitoredPackage = packageName in monitoredPackages()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !isMonitoredPackage) {
@@ -381,57 +394,178 @@ class RuptrAccessibilityService : AccessibilityService() {
      * read only when a window or dialog opens, not as its home screen scrolls.
      */
     private fun scheduleTamperScan(event: AccessibilityEvent, packageName: String) {
+        val isStateChange = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         val isLauncher = packageName in launcherPackages
-        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            (isLauncher || event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-        ) return
+        // Launchers are only read when a window or menu opens, not while the home screen scrolls.
+        if (!isStateChange && (isLauncher || event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)) return
         if (ProtectionPreferences.hasTamperPass(this)) return
-        val tamperGuardApplies = ProtectionPreferences.tamperGuardEnabled(this) &&
-            packageName in TamperGuardPolicy.GUARDED_PACKAGES
-        val uninstallGuardApplies = packageName in TamperGuardPolicy.UNINSTALL_PROMPT_PACKAGES || isLauncher
-        if (!tamperGuardApplies && !uninstallGuardApplies) return
-        if (pendingTamperScan != null) return
+        // A new window (a prompt, App info, a launcher menu) is read at once. Content changes
+        // come in storms while a Settings page builds and are read once they settle.
+        if (pendingTamperScan != null) {
+            if (!isStateChange) return
+            pendingTamperScan?.let(mainHandler::removeCallbacks)
+        }
+        // Events are recycled once this returns; keep only the timestamp.
+        val eventUptime = event.eventTime
         val scan = Runnable {
             pendingTamperScan = null
-            if (detectorBound) checkTamperScreen(packageName)
+            if (detectorBound) checkTamperScreen(packageName, eventUptime)
         }
         pendingTamperScan = scan
-        mainHandler.postDelayed(scan, TAMPER_SCAN_SETTLE_MS)
+        if (isStateChange) mainHandler.post(scan) else mainHandler.postDelayed(scan, TAMPER_SCAN_SETTLE_MS)
     }
 
-    private fun checkTamperScreen(packageName: String) {
-        val root = rootInActiveWindow ?: return
+    /**
+     * The root of [packageName]'s window. A dialog that has just opened may not be the active
+     * window yet, so every interactive window is checked, not only the active one.
+     */
+    private fun windowRootFor(packageName: String): AccessibilityNodeInfo? {
+        rootInActiveWindow?.let { root ->
+            if (root.packageName?.toString()?.lowercase() == packageName) return root
+            root.recycle()
+        }
+        return runCatching {
+            windows.asReversed().firstNotNullOfOrNull { window ->
+                window.root?.takeIf { it.packageName?.toString()?.lowercase() == packageName }
+            }
+        }.getOrNull()
+    }
+
+    private fun checkTamperScreen(packageName: String, eventUptime: Long = 0L, attempt: Int = 0) {
+        val root = windowRootFor(packageName)
+        if (root == null) {
+            // The window is not reachable yet; look again very shortly.
+            if (attempt < WINDOW_LOOKUP_RETRIES) {
+                mainHandler.postDelayed({ checkTamperScreen(packageName, eventUptime, attempt + 1) }, WINDOW_LOOKUP_RETRY_MS)
+            }
+            return
+        }
+        uninstallPromptSeenAt = eventUptime
         try {
             if (root.packageName?.toString()?.lowercase() != packageName) return
             if (ProtectionPreferences.hasTamperPass(this)) return
-            val labels = readScreenLabels(root)
             val appLabel = getString(R.string.app_name)
 
-            if (TamperGuardPolicy.isUninstallPrompt(packageName, labels, appLabel, launcherPackages)) {
-                if (!triggerGate.shouldTrigger("uninstall:$packageName")) return
-                // Close the prompt first so it is not waiting behind the reflection, then offer the
-                // deliberate route, which reopens it once every step is done.
-                performGlobalAction(GLOBAL_ACTION_BACK)
-                runCatching { startActivity(UninstallGuardActivity.intent(applicationContext)) }
+            // Always guarded, and recognised with a few direct text searches rather than a walk of
+            // every node, so a removal screen is caught within milliseconds and ordinary Settings
+            // or home-screen use costs almost nothing.
+            val quick = quickLabels(root, listOf(appLabel) + TamperGuardPolicy.REMOVAL_QUERIES)
+            if (TamperGuardPolicy.isUninstallPrompt(packageName, quick, appLabel, launcherPackages) ||
+                TamperGuardPolicy.isRemovalScreen(packageName, quick, appLabel) ||
+                isRuptrRemovalConfirmation(packageName, root, quick, appLabel)
+            ) {
+                // No cooldown: every time such a screen appears it is covered and closed again.
+                interceptRemoval(packageName)
                 return
             }
 
-            if (!ProtectionPreferences.tamperGuardEnabled(this)) return
+            // Tamper Guard (opt-in) also covers the detector's own settings page. Only a window
+            // that mentions RUPTR at all is read in full.
+            if (!ProtectionPreferences.tamperGuardEnabled(this) || packageName !in TamperGuardPolicy.GUARDED_PACKAGES) return
+            val serviceLabel = getString(R.string.accessibility_service_label)
+            if (quick.none { it.contains(appLabel, ignoreCase = true) } &&
+                quickLabels(root, listOf(serviceLabel)).isEmpty()
+            ) return
             val isTamperScreen = TamperGuardPolicy.isTamperScreen(
                 packageName = packageName,
-                screenTexts = labels,
+                screenTexts = readScreenLabels(root),
                 appLabel = appLabel,
-                serviceLabel = getString(R.string.accessibility_service_label),
+                serviceLabel = serviceLabel,
                 serviceDescription = getString(R.string.accessibility_service_description),
             )
             if (!isTamperScreen || !triggerGate.shouldTrigger("tamper:$packageName")) return
-            // Back closes the uninstall dialog or leaves the page; the toast says how to get
-            // there deliberately instead.
+            // Back leaves the page; the toast says how to get there deliberately instead.
             performGlobalAction(GLOBAL_ACTION_BACK)
             Toast.makeText(this, R.string.tamper_guard_blocked, Toast.LENGTH_LONG).show()
         } finally {
             root.recycle()
         }
+    }
+
+    /**
+     * Replaces a removal screen (the uninstall prompt, or RUPTR's App info with Force stop and
+     * Uninstall) with the reflection, as fast as Android allows.
+     *
+     * An overlay covers the screen within a frame or two, so nothing on it can be tapped while the
+     * reflection starts. Back closes the screen underneath (the cover is not focusable), and the
+     * reflection starts at once; it ignores Back, so the order of the two does not matter. The
+     * cover lifts when the reflection has drawn.
+     */
+    private fun interceptRemoval(promptPackage: String) {
+        if (SystemClock.uptimeMillis() - UninstallGuardActivity.keptAt < KEEP_GRACE_MS) {
+            // The user has just chosen to keep RUPTR: a screen left over from before is closed
+            // without showing the reflection a second time.
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            return
+        }
+        if (uninstallInterceptPending) return
+        uninstallInterceptPending = true
+        val covered = uninstallShield?.show() == true
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        runCatching { startActivity(UninstallGuardActivity.intent(applicationContext)) }
+        if (uninstallPromptSeenAt > 0) {
+            Log.i(
+                TAG,
+                "Removal screen ${if (covered) "covered" else "closed"} in " +
+                    "${SystemClock.uptimeMillis() - uninstallPromptSeenAt} ms ($promptPackage)",
+            )
+        }
+        // Whatever happens, a new prompt can be intercepted again shortly.
+        mainHandler.postDelayed({ uninstallInterceptPending = false }, INTERCEPT_SETTLE_MS)
+    }
+
+    /** The reflection has drawn: lift the cover. */
+    private fun onUninstallReflectionShown() {
+        uninstallShield?.hide()
+        uninstallInterceptPending = false
+        if (uninstallPromptSeenAt > 0) {
+            Log.i(TAG, "Uninstall reflection on screen ${SystemClock.uptimeMillis() - uninstallPromptSeenAt} ms after the prompt")
+        }
+    }
+
+    /**
+     * "Force stop?" or a clear-data confirmation, shown over RUPTR's own App info or Storage page.
+     * The dialog does not name the app, so the page underneath (another window of the same
+     * Settings app, or the same window on some skins) must be RUPTR's. The same confirmation
+     * for any other app is left alone.
+     */
+    private fun isRuptrRemovalConfirmation(
+        packageName: String,
+        root: AccessibilityNodeInfo,
+        quick: List<String>,
+        appLabel: String,
+    ): Boolean {
+        if (!TamperGuardPolicy.isRemovalConfirmation(packageName, quick)) return false
+        if (TamperGuardPolicy.isRuptrPage(quick, appLabel)) return true
+        return runCatching {
+            windows.any { window ->
+                val other = window.root ?: return@any false
+                try {
+                    other.packageName?.toString()?.lowercase() == packageName &&
+                        TamperGuardPolicy.isRuptrPage(quickLabels(other, listOf(appLabel)), appLabel)
+                } finally {
+                    other.recycle()
+                }
+            }
+        }.getOrDefault(false)
+    }
+
+    /** The texts of nodes containing any of [queries], found by Android in one query each. */
+    private fun quickLabels(root: AccessibilityNodeInfo, queries: List<String>): List<String> {
+        val labels = mutableListOf<String>()
+        queries.forEach { query ->
+            runCatching { root.findAccessibilityNodeInfosByText(query) }.getOrNull().orEmpty().forEach { node ->
+                try {
+                    listOfNotNull(node.text, node.contentDescription).forEach { value ->
+                        val label = value.toString().trim()
+                        if (label.isNotEmpty() && label.length <= MAX_TAMPER_LABEL_LENGTH) labels += label
+                    }
+                } finally {
+                    node.recycle()
+                }
+            }
+        }
+        return labels
     }
 
     /** Short labels of the window's nodes. Long body text is skipped; nothing is kept. */
@@ -569,7 +703,9 @@ class RuptrAccessibilityService : AccessibilityService() {
         cancelPendingBlockModeBarriers()
         pendingTamperScan?.let(mainHandler::removeCallbacks)
         pendingTamperScan = null
-        screenGuard?.stop()
+        uninstallShield?.hide()
+        UninstallGuardActivity.onShown = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) screenGuard?.stop()
         screenGuard = null
         publishDetectorActive(false)
         return super.onUnbind(intent)
@@ -582,7 +718,9 @@ class RuptrAccessibilityService : AccessibilityService() {
         cancelPendingDetectionWork()
         cancelPendingBlockModeBarriers()
         mainHandler.removeCallbacksAndMessages(null)
-        screenGuard?.stop()
+        uninstallShield?.hide()
+        UninstallGuardActivity.onShown = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) screenGuard?.stop()
         screenGuard = null
         publishDetectorActive(false)
         workerScope.cancel()
@@ -765,6 +903,12 @@ class RuptrAccessibilityService : AccessibilityService() {
         private const val MAX_TAMPER_NODES = 400
         private const val MAX_TAMPER_LABEL_LENGTH = 400
         private const val TAMPER_SCAN_SETTLE_MS = 150L
+        private const val INTERCEPT_SETTLE_MS = 1_500L
+
+        /** After "Keep RUPTR", a leftover prompt is closed quietly for this long. */
+        private const val KEEP_GRACE_MS = 3_000L
+        private const val WINDOW_LOOKUP_RETRIES = 4
+        private const val WINDOW_LOOKUP_RETRY_MS = 40L
         private const val MAX_ADDRESS_CANDIDATES = 4
         private const val ADDRESS_FIELD_MIN_TOP_PX = 420
         private const val ADDRESS_FIELD_MAX_TOP_PX = 720

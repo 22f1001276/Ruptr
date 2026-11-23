@@ -69,6 +69,61 @@ class TamperGuardPolicyTest {
         assertFalse(isUninstall("com.whatsapp", "Uninstall RUPTR?"))
     }
 
+    private fun isRemoval(packageName: String, vararg texts: String) =
+        TamperGuardPolicy.isRemovalScreen(packageName, texts.toList(), "RUPTR")
+
+    @Test
+    fun `RUPTR's App info and Storage pages stay usable`() {
+        // Opening the page, storage or cache is fine; only removal actions are guarded.
+        assertFalse(isRemoval("com.android.settings", "RUPTR", "Uninstall", "Force stop", "Storage"))
+        assertFalse(isRemoval("com.android.settings", "RUPTR", "Clear data", "Clear cache"))
+    }
+
+    @Test
+    fun `RUPTR's device admin deactivation is a removal screen`() {
+        assertTrue(isRemoval("com.android.settings", "RUPTR", "Deactivate this device admin app"))
+        assertFalse(isRemoval("com.android.settings", "Find My Device", "Deactivate this device admin app"))
+        assertFalse(isRemoval("com.whatsapp", "RUPTR", "Deactivate"))
+    }
+
+    private fun isConfirmation(vararg texts: String) =
+        TamperGuardPolicy.isRemovalConfirmation("com.android.settings", texts.toList())
+
+    @Test
+    fun `force stop and clear data confirmations are recognised`() {
+        // As Vivo's Settings shows them.
+        assertTrue(isConfirmation("Force stop?", "If you force stop an app, it may misbehave.", "OK", "Cancel"))
+        assertTrue(isConfirmation("Delete app data?", "All this app's data will be deleted permanently."))
+        assertTrue(isConfirmation("Clear storage?"))
+        // Vivo's exact wording, read from the phone.
+        assertTrue(
+            isConfirmation(
+                "Clear data",
+                "After the cleanup, all the files, settings, accounts, databases and other " +
+                    "information contained in this app will be deleted and cannot be retrieved.",
+                "Delete",
+                "Cancel",
+            ),
+        )
+        // The Storage page's own "Clear data" button is not a confirmation.
+        assertFalse(isConfirmation("RUPTR", "Clear data", "Clear cache", "74.43 MB"))
+    }
+
+    @Test
+    fun `clear cache and ordinary dialogs are left alone`() {
+        assertFalse(isConfirmation("Clear cache?", "OK", "Cancel"))
+        assertFalse(isConfirmation("Storage", "Clear cache"))
+        assertFalse(isConfirmation("Turn off notifications?"))
+        assertFalse(TamperGuardPolicy.isRemovalConfirmation("com.whatsapp", listOf("Force stop?")))
+    }
+
+    @Test
+    fun `RUPTR's page is recognised by its exact title`() {
+        assertTrue(TamperGuardPolicy.isRuptrPage(listOf("RUPTR", "Version 0.1.0"), "RUPTR"))
+        assertFalse(TamperGuardPolicy.isRuptrPage(listOf("Chrome", "Storage"), "RUPTR"))
+        assertFalse(TamperGuardPolicy.isRuptrPage(listOf("Apps like RUPTR"), "RUPTR"))
+    }
+
     @Test
     fun `only watches system settings and installers`() {
         assertFalse(isTamper("com.android.chrome", "RUPTR", "Uninstall", "Use RUPTR browser detector"))
