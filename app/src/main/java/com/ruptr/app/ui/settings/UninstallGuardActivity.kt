@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -48,7 +47,15 @@ class UninstallGuardActivity : ComponentActivity() {
                         finishAndRemoveTask()
                     },
                     onBack = {
-                        keptAt = SystemClock.uptimeMillis()
+                        // Keep RUPTR leaves Settings altogether: going back to the page that was
+                        // open would leave its Clear data, Force stop or Uninstall one tap away.
+                        runCatching {
+                            startActivity(
+                                Intent(Intent.ACTION_MAIN)
+                                    .addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
                         finishAndRemoveTask()
                     },
                 )
@@ -60,10 +67,6 @@ class UninstallGuardActivity : ComponentActivity() {
         /** Called once the reflection is on screen; set by the detector while it runs. */
         @Volatile
         var onShown: (() -> Unit)? = null
-
-        /** When the user last chose "Keep RUPTR" (uptime), to close a leftover prompt quietly. */
-        @Volatile
-        var keptAt: Long = 0L
 
         fun intent(context: Context): Intent = Intent(context, UninstallGuardActivity::class.java)
             // No slide-in: it should be on screen the instant the uninstall prompt is gone.

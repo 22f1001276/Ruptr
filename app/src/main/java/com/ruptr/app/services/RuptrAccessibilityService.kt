@@ -492,12 +492,9 @@ class RuptrAccessibilityService : AccessibilityService() {
      * cover lifts when the reflection has drawn.
      */
     private fun interceptRemoval(promptPackage: String) {
-        if (SystemClock.uptimeMillis() - UninstallGuardActivity.keptAt < KEEP_GRACE_MS) {
-            // The user has just chosen to keep RUPTR: a screen left over from before is closed
-            // without showing the reflection a second time.
-            performGlobalAction(GLOBAL_ACTION_BACK)
-            return
-        }
+        // Every removal screen gets the cover and the reflection, every time, with no grace
+        // period: a single unverified Back could arrive before a dialog was focused and leave
+        // "Delete" one tap away. "Keep RUPTR" goes to the home screen, so nothing is left behind.
         if (uninstallInterceptPending) return
         uninstallInterceptPending = true
         val covered = uninstallShield?.show() == true
@@ -905,8 +902,6 @@ class RuptrAccessibilityService : AccessibilityService() {
         private const val TAMPER_SCAN_SETTLE_MS = 150L
         private const val INTERCEPT_SETTLE_MS = 1_500L
 
-        /** After "Keep RUPTR", a leftover prompt is closed quietly for this long. */
-        private const val KEEP_GRACE_MS = 3_000L
         private const val WINDOW_LOOKUP_RETRIES = 4
         private const val WINDOW_LOOKUP_RETRY_MS = 40L
         private const val MAX_ADDRESS_CANDIDATES = 4
