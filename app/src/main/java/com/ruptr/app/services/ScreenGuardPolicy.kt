@@ -3,33 +3,42 @@ package com.ruptr.app.services
 import java.nio.ByteBuffer
 
 /**
- * Turns a stream of per-frame scores into a decision. One high score is not enough: a single
- * frame of a film, an advert or a beach photo can score high, so the same app has to score high
- * on [hitsNeeded] of its last [window] frames before Screen Guard interrupts. A frame the model
- * is all but certain about does not wait for a second look.
+ * Turns a stream of per-frame scores into a decision.
+ *
+ * The Open NSFW model over-scores close-ups, skin and bedroom scenes that are not explicit, so:
+ * - a frame counts only when the whole screen and its centre both score high, because a zoomed
+ *   crop of faces alone is a common false alarm; a near-certain score in either still counts;
+ * - only frames that changed are evidence (the caller skips unchanged ones), so a paused video
+ *   cannot add up hits on its own;
+ * - mainstream video apps, whose catalogues are moderated, need more and stronger frames;
+ * - after an interruption the same app waits a full minute before it can trigger again.
  */
 internal class ScreenGuardPolicy(
-    private val threshold: Float = EXPLICIT_THRESHOLD,
-    private val certainThreshold: Float = 0.95f,
-    private val hitsNeeded: Int = 2,
-    private val window: Int = 3,
-    private val cooldownMs: Long = 15_000L,
+    private val cooldownMs: Long = COOLDOWN_MS,
 ) {
+    data class Rules(val threshold: Float, val certain: Float, val hitsNeeded: Int, val window: Int)
+
     private val recent = ArrayDeque<Boolean>()
     private var lastPackage = ""
     private var lastTriggeredAt = Long.MIN_VALUE / 2
 
-    /** Records one frame and returns true when the interruption should open now. */
+    /**
+     * Records one new frame's scores and returns true when the interruption should open now.
+     * [centreScore] is the centred square of the same frame; pass [wholeScore] again if unknown.
+     */
     @Synchronized
-    fun record(packageName: String, score: Float, nowMs: Long): Boolean {
+    fun record(packageName: String, wholeScore: Float, centreScore: Float = wholeScore, nowMs: Long): Boolean {
         if (packageName != lastPackage) {
             recent.clear()
             lastPackage = packageName
         }
         if (nowMs - lastTriggeredAt < cooldownMs) return false
-        recent.addLast(score >= threshold)
-        while (recent.size > window) recent.removeFirst()
-        if (score < certainThreshold && recent.count { it } < hitsNeeded) return false
+        val rules = rulesFor(packageName)
+        val hit = minOf(wholeScore, centreScore) >= rules.threshold
+        val certain = maxOf(wholeScore, centreScore) >= rules.certain
+        recent.addLast(hit || certain)
+        while (recent.size > rules.window) recent.removeFirst()
+        if (!certain && recent.count { it } < rules.hitsNeeded) return false
         recent.clear()
         lastTriggeredAt = nowMs
         return true
@@ -42,8 +51,34 @@ internal class ScreenGuardPolicy(
     }
 
     companion object {
-        /** Open NSFW's own guidance: scores above 0.8 are very likely explicit. */
-        const val EXPLICIT_THRESHOLD = 0.80f
+        /** Open NSFW's guidance treats 0.8 as likely explicit; RUPTR asks for more before acting. */
+        const val EXPLICIT_THRESHOLD = 0.85f
+        const val COOLDOWN_MS = 60_000L
+
+        val DEFAULT_RULES = Rules(threshold = EXPLICIT_THRESHOLD, certain = 0.97f, hitsNeeded = 2, window = 3)
+
+        /** Moderated video apps: three of the last four distinct frames, or a near-certain one. */
+        val VIDEO_APP_RULES = Rules(threshold = 0.90f, certain = 0.985f, hitsNeeded = 3, window = 4)
+
+        private val VIDEO_APPS = setOf(
+            "com.google.android.youtube",
+            "com.google.android.apps.youtube.music",
+            "com.google.android.youtube.tv",
+            "com.netflix.mediaclient",
+            "in.startv.hotstar",
+            "com.jio.media.ondemand",
+            "com.amazon.avod.thirdpartyclient",
+            "com.sonyliv",
+            "com.graymatrix.did", // ZEE5
+            "com.mxtech.videoplayer.ad",
+            "com.disney.disneyplus",
+        )
+
+        fun rulesFor(packageName: String): Rules {
+            val pkg = packageName.lowercase()
+            // Modified YouTube clients (ReVanced, Morphe, Vanced) carry "youtube" in their name.
+            return if (pkg in VIDEO_APPS || pkg.contains("youtube")) VIDEO_APP_RULES else DEFAULT_RULES
+        }
 
         private val SYSTEM_PACKAGES = setOf(
             "android",

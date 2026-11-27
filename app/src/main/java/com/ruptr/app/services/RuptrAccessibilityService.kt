@@ -100,7 +100,7 @@ class RuptrAccessibilityService : AccessibilityService() {
         queryRiskClassifier = OnDeviceExplicitContentClassifier()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) screenGuard?.stop()
         screenGuard = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            ScreenGuard(this) { launchInterruption() }
+            ScreenGuard(this) { launchInterruption(SCREEN_GUARD_LAYER) }
         } else {
             null
         }
@@ -641,13 +641,14 @@ class RuptrAccessibilityService : AccessibilityService() {
      * coordinator process. In that state, launch the interruption from the live detector rather
      * than dropping a trigger into a receiver that no longer exists.
      */
-    private fun launchInterruption() {
+    /** [layer] is recorded with the session, so a false alarm can be traced to what raised it. */
+    private fun launchInterruption(layer: String = TRIGGER_LAYER) {
         if (RuptrForegroundService.coordinatorActive.value) {
-            RuptrForegroundService.sendTrigger(this, TRIGGER_LAYER)
+            RuptrForegroundService.sendTrigger(this, layer)
             return
         }
-        runCatching { startActivity(OverlayActivity.intent(applicationContext, TRIGGER_LAYER)) }
-            .onFailure { RuptrForegroundService.sendTrigger(applicationContext, TRIGGER_LAYER) }
+        runCatching { startActivity(OverlayActivity.intent(applicationContext, layer)) }
+            .onFailure { RuptrForegroundService.sendTrigger(applicationContext, layer) }
     }
 
     /**
@@ -874,6 +875,7 @@ class RuptrAccessibilityService : AccessibilityService() {
 
     companion object {
         const val TRIGGER_LAYER = "accessibility"
+        const val SCREEN_GUARD_LAYER = "screen_guard"
 
         private val _detectorActive = MutableStateFlow(false)
         /** True only while Android has RUPTR's service bound and its domain list is ready. */

@@ -8,8 +8,56 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class RuptrRepository(private val database: RuptrDatabase) {
+/**
+ * @param triggerDays the epoch days RUPTR stepped in, used to settle days nobody logged.
+ */
+class RuptrRepository(
+    private val database: RuptrDatabase,
+    private val triggerDays: () -> Set<Long> = { emptySet() },
+) {
     private val dao = database.ruptrDao()
+
+    /**
+     * Counts finished days nobody logged: a quiet day continues the streak by itself, a day RUPTR
+     * stepped in without a reflection ends it. Called when the app opens and before every record.
+     */
+    suspend fun settleUnloggedDays(now: Long = System.currentTimeMillis()) = database.withTransaction {
+        settleUnloggedDaysLocked(now)
+    }
+
+    private suspend fun settleUnloggedDaysLocked(now: Long) {
+        val previous = dao.getStats() ?: UserStats()
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay()
+        val countedThrough = previous.lastSessionDate.takeIf { it > 0 }
+            ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() }
+        val settlement = StreakPolicy.settleUnloggedDays(
+            streak = previous.currentStreak,
+            countedThrough = countedThrough,
+            today = today,
+            triggerDays = triggerDays(),
+        )
+        if (settlement.countedThrough == countedThrough) return
+        // Quiet days appear as clean days in the week view; only recent ones are worth a row.
+        settlement.quietDays.takeLast(MAX_QUIET_DAY_ROWS).forEach { day ->
+            dao.insertSession(
+                Session(
+                    timestamp = LocalDate.ofEpochDay(day).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(),
+                    spaceType = "daily",
+                    challengeId = QUIET_DAY,
+                    result = SessionResult.WIN.name.lowercase(),
+                    triggerLayer = QUIET_DAY,
+                ),
+            )
+        }
+        dao.upsertStats(
+            previous.copy(
+                currentStreak = settlement.streak,
+                bestStreak = maxOf(previous.bestStreak, settlement.streak),
+                lastSessionDate = dayStart(LocalDate.ofEpochDay(settlement.countedThrough)),
+            ),
+        )
+    }
 
     fun observeStats(): Flow<UserStats> = dao.observeStats().map { it ?: UserStats() }
 
@@ -23,6 +71,7 @@ class RuptrRepository(private val database: RuptrDatabase) {
         triggerLayer: String,
         now: Long = System.currentTimeMillis(),
     ) = database.withTransaction {
+        settleUnloggedDaysLocked(now)
         dao.insertSession(
             Session(
                 timestamp = now,
@@ -67,6 +116,7 @@ class RuptrRepository(private val database: RuptrDatabase) {
      * A day that already contains a WIN or FAIL is never counted twice.
      */
     suspend fun recordCleanDay(now: Long = System.currentTimeMillis()) = database.withTransaction {
+        settleUnloggedDaysLocked(now)
         val previous = dao.getStats() ?: UserStats()
         val todayDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         val today = dayStart(todayDate)
@@ -104,6 +154,7 @@ class RuptrRepository(private val database: RuptrDatabase) {
         outcome: DailyReflectionOutcome,
         now: Long = System.currentTimeMillis(),
     ) = database.withTransaction {
+        settleUnloggedDaysLocked(now)
         val previous = dao.getStats() ?: UserStats()
         val todayDate = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
         val today = dayStart(todayDate)
@@ -158,3 +209,7 @@ class RuptrRepository(private val database: RuptrDatabase) {
 }
 
 enum class SessionResult { WIN, FAIL }
+
+/** A finished day RUPTR never had to step in, counted toward the streak automatically. */
+const val QUIET_DAY = "quiet_day"
+private const val MAX_QUIET_DAY_ROWS = 30

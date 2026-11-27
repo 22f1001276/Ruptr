@@ -36,10 +36,33 @@ object DailyReflectionPreferences {
     private const val KEY_PANIC_DAY = "panic_used_day"
     private const val KEY_OUTCOME_DAY = "outcome_day"
     private const val KEY_OUTCOME = "outcome"
+    private const val KEY_TRIGGER_DAYS = "trigger_days"
 
-    fun markExplicitIntervention(context: Context) = preferences(context).edit()
-        .putLong(KEY_EXPLICIT_DAY, todayKey())
-        .apply()
+    /** How far back trigger days are kept; older days are long settled. */
+    private const val TRIGGER_DAYS_KEPT = 90
+
+    fun markExplicitIntervention(context: Context) {
+        val today = todayKey()
+        val prefs = preferences(context)
+        // Every day RUPTR stepped in is kept, so a day that ended without a reflection can be
+        // settled correctly later, even if the app was not opened that evening.
+        val days = prefs.getStringSet(KEY_TRIGGER_DAYS, null).orEmpty()
+            .mapNotNull(String::toLongOrNull)
+            .filter { it > today - TRIGGER_DAYS_KEPT }
+            .toSet() + today
+        prefs.edit()
+            .putLong(KEY_EXPLICIT_DAY, today)
+            .putStringSet(KEY_TRIGGER_DAYS, days.mapTo(mutableSetOf(), Long::toString))
+            .apply()
+    }
+
+    /** Epoch days on which RUPTR stepped in (an explicit-content interruption). */
+    fun triggerDays(context: Context): Set<Long> {
+        val prefs = preferences(context)
+        val stored = prefs.getStringSet(KEY_TRIGGER_DAYS, null).orEmpty().mapNotNull(String::toLongOrNull)
+        val legacy = prefs.getLong(KEY_EXPLICIT_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+        return (stored + listOfNotNull(legacy)).toSet()
+    }
 
     fun markPanicUsed(context: Context) = preferences(context).edit()
         .putLong(KEY_PANIC_DAY, todayKey())

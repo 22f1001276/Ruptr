@@ -41,7 +41,6 @@ internal class ScreenGuard(
     private var classifier: ScreenContentClassifier? = null
     private var classifierLoadAttempted = false
     private var lastSignature = 0L
-    private var lastScore = 0f
     private var hasLastFrame = false
 
     private var tickScheduled = false
@@ -109,8 +108,9 @@ internal class ScreenGuard(
                 object : AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
                         try {
-                            val score = score(screenshot)
-                            if (score != null) main.post { onScore(packageName, score) }
+                            // Null when the screen has not changed: the same frame is not new evidence.
+                            val scores = score(screenshot)
+                            if (scores != null) main.post { onScore(packageName, scores.first, scores.second) }
                         } catch (error: Throwable) {
                             Log.w(TAG, "Screen Guard could not score a frame", error)
                         } finally {
@@ -126,8 +126,11 @@ internal class ScreenGuard(
         }.onFailure { inFlight.set(false) }
     }
 
-    /** Worker thread. Every bitmap and the screenshot buffer are released before returning. */
-    private fun score(screenshot: AccessibilityService.ScreenshotResult): Float? {
+    /**
+     * Worker thread. Scores the whole screen and its centred square, or returns null when the
+     * screen is unchanged since the last frame. Every bitmap and the buffer are released first.
+     */
+    private fun score(screenshot: AccessibilityService.ScreenshotResult): Pair<Float, Float>? {
         val buffer = screenshot.hardwareBuffer
         try {
             val model = loadClassifier() ?: return null
@@ -138,26 +141,23 @@ internal class ScreenGuard(
             try {
                 val whole = pixelsOf(frame, 0, 0, frame.width, frame.height)
                 val signature = FrameSignature.of(whole, INPUT_SIZE, INPUT_SIZE)
-                if (hasLastFrame && signature == lastSignature) return lastScore
-
-                var score = model.explicitScore(whole)
-                if (score < ScreenGuardPolicy.EXPLICIT_THRESHOLD) {
-                    // A video rarely fills a tall screen. The centred square shows it at a
-                    // truer shape than the whole screen squeezed into one.
-                    val side = minOf(frame.width, frame.height)
-                    val centre = pixelsOf(
-                        frame,
-                        left = (frame.width - side) / 2,
-                        top = (frame.height - side) / 2,
-                        width = side,
-                        height = side,
-                    )
-                    score = maxOf(score, model.explicitScore(centre))
-                }
+                // A paused video or still page is the same evidence again, not a new frame.
+                if (hasLastFrame && signature == lastSignature) return null
                 lastSignature = signature
-                lastScore = score
                 hasLastFrame = true
-                return score
+
+                val wholeScore = model.explicitScore(whole)
+                // A video rarely fills a tall screen. The centred square shows it at a truer
+                // shape than the whole screen squeezed into one; the policy wants both to agree.
+                val side = minOf(frame.width, frame.height)
+                val centre = pixelsOf(
+                    frame,
+                    left = (frame.width - side) / 2,
+                    top = (frame.height - side) / 2,
+                    width = side,
+                    height = side,
+                )
+                return wholeScore to model.explicitScore(centre)
             } finally {
                 frame.recycle()
             }
@@ -191,9 +191,9 @@ internal class ScreenGuard(
         return classifier
     }
 
-    private fun onScore(packageName: String, score: Float) {
+    private fun onScore(packageName: String, wholeScore: Float, centreScore: Float) {
         if (stopped) return
-        if (!policy.record(packageName, score, SystemClock.elapsedRealtime())) return
+        if (!policy.record(packageName, wholeScore, centreScore, SystemClock.elapsedRealtime())) return
         // The user may have left while the frame was being scored.
         if (foregroundPackage() != packageName) return
         // Home, not Back: Back inside a player often just hides its controls.
