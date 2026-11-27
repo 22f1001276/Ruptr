@@ -1,5 +1,6 @@
 package com.ruptr.app
 
+import com.ruptr.app.data.QUIET_DAY
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
@@ -39,6 +40,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val recentSessions = repository.observeSessionsSince(repository.sevenDaysStart())
+
+    init {
+        // Days that ended since the app was last open are settled before anything is shown.
+        viewModelScope.launch { repository.settleUnloggedDays() }
+    }
 
     // Settings can remain checked after an OEM disconnects the service. Protection is green
     // only when Android's permission and the live, blocklist-ready detector both agree.
@@ -197,7 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        val PEACEFUL_REFLECTIONS = setOf("clean_day_check_in", "daily_reflection_peaceful")
+        val PEACEFUL_REFLECTIONS = setOf("clean_day_check_in", "daily_reflection_peaceful", QUIET_DAY)
     }
 }
 

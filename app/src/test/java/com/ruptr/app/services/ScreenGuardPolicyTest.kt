@@ -15,14 +15,14 @@ class ScreenGuardPolicyTest {
     fun `one likely frame is not enough but two of the last three are`() {
         val policy = ScreenGuardPolicy()
 
-        assertFalse(policy.record(app, 0.85f, nowMs = 0))
+        assertFalse(policy.record(app, 0.88f, nowMs = 0))
         assertFalse(policy.record(app, 0.10f, nowMs = 4_000))
         assertTrue(policy.record(app, 0.90f, nowMs = 8_000))
     }
 
     @Test
     fun `one certain frame triggers at once`() {
-        assertTrue(ScreenGuardPolicy().record(app, 0.97f, nowMs = 0))
+        assertTrue(ScreenGuardPolicy().record(app, 0.98f, nowMs = 0))
     }
 
     @Test
@@ -33,21 +33,59 @@ class ScreenGuardPolicyTest {
     }
 
     @Test
-    fun `switching apps starts the count again`() {
+    fun `scores just above the old 0_80 bar no longer trigger`() {
         val policy = ScreenGuardPolicy()
 
-        assertFalse(policy.record(app, 0.85f, nowMs = 0))
-        assertFalse(policy.record("com.example.other", 0.85f, nowMs = 4_000))
-        assertTrue(policy.record("com.example.other", 0.85f, nowMs = 8_000))
+        repeat(6) { index -> assertFalse(policy.record(app, 0.82f, nowMs = index * 4_000L)) }
     }
 
     @Test
-    fun `stays quiet during the cooldown after an interruption`() {
+    fun `a zoomed centre alone does not count when the whole screen disagrees`() {
+        val policy = ScreenGuardPolicy()
+
+        // Close-ups of faces and skin: the centre crop scores high, the whole screen does not.
+        repeat(6) { index -> assertFalse(policy.record(app, 0.55f, 0.93f, nowMs = index * 4_000L)) }
+    }
+
+    @Test
+    fun `a near-certain score in either view still counts`() {
+        assertTrue(ScreenGuardPolicy().record(app, 0.40f, 0.98f, nowMs = 0))
+    }
+
+    @Test
+    fun `YouTube, including modified clients, needs three strong frames of four`() {
+        listOf("com.google.android.youtube", "app.morphe.android.youtube", "app.revanced.android.youtube")
+            .forEach { youtube ->
+                val policy = ScreenGuardPolicy()
+                // A drama's close-up scoring 0.88 twice is not enough on YouTube.
+                assertFalse(youtube, policy.record(youtube, 0.88f, nowMs = 0))
+                assertFalse(youtube, policy.record(youtube, 0.88f, nowMs = 4_000))
+                assertFalse(youtube, policy.record(youtube, 0.97f, nowMs = 8_000))
+                // Three of the last four at 0.90 or more is.
+                assertFalse(youtube, policy.record(youtube, 0.92f, nowMs = 12_000))
+                assertTrue(youtube, policy.record(youtube, 0.93f, nowMs = 16_000))
+            }
+        assertEquals(ScreenGuardPolicy.VIDEO_APP_RULES, ScreenGuardPolicy.rulesFor("com.netflix.mediaclient"))
+        assertEquals(ScreenGuardPolicy.DEFAULT_RULES, ScreenGuardPolicy.rulesFor("com.reddit.frontpage"))
+    }
+
+    @Test
+    fun `switching apps starts the count again`() {
+        val policy = ScreenGuardPolicy()
+
+        assertFalse(policy.record(app, 0.88f, nowMs = 0))
+        assertFalse(policy.record("com.example.other", 0.88f, nowMs = 4_000))
+        assertTrue(policy.record("com.example.other", 0.88f, nowMs = 8_000))
+    }
+
+    @Test
+    fun `stays quiet for a minute after an interruption`() {
         val policy = ScreenGuardPolicy()
         assertTrue(policy.record(app, 0.99f, nowMs = 0))
 
-        assertFalse(policy.record(app, 0.99f, nowMs = 5_000))
-        assertTrue(policy.record(app, 0.99f, nowMs = 20_000))
+        assertFalse(policy.record(app, 0.99f, nowMs = 20_000))
+        assertFalse(policy.record(app, 0.99f, nowMs = 59_000))
+        assertTrue(policy.record(app, 0.99f, nowMs = 61_000))
     }
 
     @Test

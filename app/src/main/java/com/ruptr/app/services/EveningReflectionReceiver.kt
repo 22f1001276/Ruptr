@@ -39,11 +39,18 @@ class EveningReflectionReceiver : BroadcastReceiver() {
             EveningReflectionActivity.intent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // A quiet day counts toward the streak by itself; a day RUPTR stepped in needs an answer.
+        val steppedIn = DailyReflectionPreferences.todaySignals(context).explicitIntervention
+        val ask = if (steppedIn) {
+            "RUPTR stepped in today. Reflect before midnight to keep your streak."
+        } else {
+            "A quiet day. It already counts toward your streak; reflect if you'd like."
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ruptr_notification)
-            .setContentTitle("How was today?")
-            .setContentText("Reflect on your day to keep your streak going.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reminderText()))
+            .setContentTitle(if (steppedIn) "How did today go?" else "How was today?")
+            .setContentText(ask)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminderText(ask)))
             .setContentIntent(openReflection)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -53,10 +60,10 @@ class EveningReflectionReceiver : BroadcastReceiver() {
     }
 
     /** Tonight's quote, then the ask; the reflection screen shows the same quote. */
-    private fun reminderText(): String {
+    private fun reminderText(ask: String): String {
         val quote = DailyQuotes.today()
         val attribution = quote.author?.let { " — $it" }.orEmpty()
-        return "“${quote.text}”$attribution\n\nTake a few seconds to reflect on your day and keep your streak going."
+        return "“${quote.text}”$attribution\n\n$ask"
     }
 
     private fun createChannel(context: Context) {
