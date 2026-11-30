@@ -23,6 +23,22 @@ class TamperGuardPolicyTest {
         assertTrue(isTamper("com.android.settings", "RUPTR browser detector", "On", description))
     }
 
+    private fun isDetectorPage(vararg texts: String) = TamperGuardPolicy.isDetectorPage(
+        packageName = "com.android.settings",
+        screenTexts = texts.toList(),
+        serviceLabel = "RUPTR browser detector",
+        serviceDescription = description,
+    )
+
+    @Test
+    fun `recognises the detector's switch page but not App info or the service list`() {
+        assertTrue(isDetectorPage("RUPTR browser detector", "Use RUPTR browser detector", "Off"))
+        assertTrue(isDetectorPage("RUPTR browser detector", "On", description))
+        // App info keeps working for storage and cache; its removal buttons are guarded elsewhere.
+        assertFalse(isDetectorPage("App info", "RUPTR", "Open", "Uninstall", "Force stop"))
+        assertFalse(isDetectorPage("Accessibility", "Downloaded apps", "RUPTR browser detector", "On", "TalkBack"))
+    }
+
     @Test
     fun `leaves the accessibility service list usable`() {
         assertFalse(
