@@ -45,21 +45,34 @@ internal object TamperGuardPolicy {
             .filter(String::isNotEmpty)
             .toList()
         if (texts.isEmpty()) return false
+        if (isDetectorPage(packageName, texts, serviceLabel, serviceDescription)) return true
 
         val service = serviceLabel.trim().lowercase(Locale.ROOT)
-        val descriptionOpening = serviceDescription.trim().lowercase(Locale.ROOT).take(DESCRIPTION_PREFIX_LENGTH)
-        // The detector's own page: "Use RUPTR browser detector" (Pixel/AOSP) or its description
-        // under the switch (Samsung, Xiaomi, Vivo). The service list shows neither.
-        val isDetectorPage = texts.any { text ->
-            (service.isNotEmpty() && text.startsWith("use $service")) ||
-                (descriptionOpening.length == DESCRIPTION_PREFIX_LENGTH && text.startsWith(descriptionOpening))
-        }
-        if (isDetectorPage) return true
-
         val app = appLabel.trim().lowercase(Locale.ROOT)
         val namesRuptrAsSubject = texts.any { it == app || it == service }
         if (!namesRuptrAsSubject) return false
         return texts.any { text -> TAMPER_ACTIONS.any(text::contains) }
+    }
+
+    /**
+     * The detector's own accessibility page, where its switch turns it off (and with it every
+     * guard): "Use RUPTR browser detector" (Pixel/AOSP) or its description under the switch
+     * (Samsung, Xiaomi, Vivo). The list of services shows neither, so it stays usable.
+     */
+    fun isDetectorPage(
+        packageName: String,
+        screenTexts: List<String>,
+        serviceLabel: String,
+        serviceDescription: String,
+    ): Boolean {
+        if (packageName.lowercase(Locale.ROOT) !in GUARDED_PACKAGES) return false
+        val service = serviceLabel.trim().lowercase(Locale.ROOT)
+        val descriptionOpening = serviceDescription.trim().lowercase(Locale.ROOT).take(DESCRIPTION_PREFIX_LENGTH)
+        return screenTexts.any { raw ->
+            val text = raw.trim().lowercase(Locale.ROOT)
+            (service.isNotEmpty() && text.startsWith("use $service")) ||
+                (descriptionOpening.length == DESCRIPTION_PREFIX_LENGTH && text.startsWith(descriptionOpening))
+        }
     }
 
     /** Apps that show Android's or a store's uninstall confirmation. */

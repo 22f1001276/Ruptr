@@ -12,7 +12,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.widget.Toast
 import com.ruptr.app.R
 import com.ruptr.app.ui.settings.UninstallGuardActivity
 import com.ruptr.app.data.BlocklistManager
@@ -398,7 +397,6 @@ class RuptrAccessibilityService : AccessibilityService() {
         val isLauncher = packageName in launcherPackages
         // Launchers are only read when a window or menu opens, not while the home screen scrolls.
         if (!isStateChange && (isLauncher || event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)) return
-        if (ProtectionPreferences.hasTamperPass(this)) return
         // A new window (a prompt, App info, a launcher menu) is read at once. Content changes
         // come in storms while a Settings page builds and are read once they settle.
         if (pendingTamperScan != null) {
@@ -443,15 +441,19 @@ class RuptrAccessibilityService : AccessibilityService() {
         uninstallPromptSeenAt = eventUptime
         try {
             if (root.packageName?.toString()?.lowercase() != packageName) return
-            if (ProtectionPreferences.hasTamperPass(this)) return
             val appLabel = getString(R.string.app_name)
 
             // Always guarded, and recognised with a few direct text searches rather than a walk of
             // every node, so a removal screen is caught within milliseconds and ordinary Settings
             // or home-screen use costs almost nothing.
             val quick = quickLabels(root, listOf(appLabel) + TamperGuardPolicy.REMOVAL_QUERIES)
-            if (TamperGuardPolicy.isUninstallPrompt(packageName, quick, appLabel, launcherPackages) ||
-                TamperGuardPolicy.isRemovalScreen(packageName, quick, appLabel) ||
+            if (TamperGuardPolicy.isUninstallPrompt(packageName, quick, appLabel, launcherPackages)) {
+                // The finished reflection's pass lets this prompt through, and nothing else: a
+                // pass must not become three minutes in which Force stop or Clear data are free.
+                if (!ProtectionPreferences.hasTamperPass(this)) interceptRemoval(packageName)
+                return
+            }
+            if (TamperGuardPolicy.isRemovalScreen(packageName, quick, appLabel) ||
                 isRuptrRemovalConfirmation(packageName, root, quick, appLabel)
             ) {
                 // No cooldown: every time such a screen appears it is covered and closed again.
@@ -459,24 +461,21 @@ class RuptrAccessibilityService : AccessibilityService() {
                 return
             }
 
-            // Tamper Guard (opt-in) also covers the detector's own settings page. Only a window
-            // that mentions RUPTR at all is read in full.
-            if (!ProtectionPreferences.tamperGuardEnabled(this) || packageName !in TamperGuardPolicy.GUARDED_PACKAGES) return
+            // The detector's own switch turns every guard off with it, so its page gets the same
+            // cover and reflection as Force stop. Only a window that mentions RUPTR at all is read
+            // in full; the list of services stays usable.
+            if (packageName !in TamperGuardPolicy.GUARDED_PACKAGES) return
             val serviceLabel = getString(R.string.accessibility_service_label)
             if (quick.none { it.contains(appLabel, ignoreCase = true) } &&
                 quickLabels(root, listOf(serviceLabel)).isEmpty()
             ) return
-            val isTamperScreen = TamperGuardPolicy.isTamperScreen(
+            val isDetectorPage = TamperGuardPolicy.isDetectorPage(
                 packageName = packageName,
                 screenTexts = readScreenLabels(root),
-                appLabel = appLabel,
                 serviceLabel = serviceLabel,
                 serviceDescription = getString(R.string.accessibility_service_description),
             )
-            if (!isTamperScreen || !triggerGate.shouldTrigger("tamper:$packageName")) return
-            // Back leaves the page; the toast says how to get there deliberately instead.
-            performGlobalAction(GLOBAL_ACTION_BACK)
-            Toast.makeText(this, R.string.tamper_guard_blocked, Toast.LENGTH_LONG).show()
+            if (isDetectorPage) interceptRemoval(packageName)
         } finally {
             root.recycle()
         }

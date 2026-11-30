@@ -77,20 +77,6 @@ fun ProtectionSettingsScreen(
     }
 
     val settingsContext = LocalContext.current
-    var tamperGuard by remember { mutableStateOf(ProtectionPreferences.tamperGuardEnabled(settingsContext)) }
-    // Turning Tamper Guard off is the same kind of decision as stopping the shield.
-    var confirmingTamperOff by rememberSaveable { mutableStateOf(false) }
-    if (confirmingTamperOff) {
-        FrictionFlowScreen(
-            onSuccess = {
-                confirmingTamperOff = false
-                tamperGuard = false
-                ProtectionPreferences.setTamperGuardEnabled(settingsContext, false)
-            },
-            onCancel = { confirmingTamperOff = false },
-        )
-        return
-    }
     var imageSearchBlock by remember {
         mutableStateOf(ProtectionPreferences.imageSearchBlockEnabled(settingsContext))
     }
@@ -199,23 +185,12 @@ fun ProtectionSettingsScreen(
                 },
             )
             Spacer(Modifier.height(10.dp))
-            ProtectionSwitchCard(
+            LayerCard(
+                marker = "T",
                 title = "Tamper Guard",
-                checked = tamperGuard,
-                enabled = accessibilityActive || tamperGuard,
-                detail = "Also sends you back from the detector's own page in Android's " +
-                    "accessibility settings, where it can be switched off. Uninstalling, Force " +
-                    "stop and clearing RUPTR's data always go through the pause first, with or without this. " +
-                    "The rest of Settings works as usual. To leave on purpose, use Pause or " +
-                    "remove RUPTR in Appearance & Account. Needs the accessibility detector.",
-                onChange = { checked ->
-                    if (checked) {
-                        tamperGuard = true
-                        ProtectionPreferences.setTamperGuardEnabled(settingsContext, true)
-                    } else {
-                        confirmingTamperOff = true
-                    }
-                },
+                detail = "Uninstalling, Force stop, clearing RUPTR's data and switching off the " +
+                    "detector all go through the pause first. The rest of Settings works as usual.",
+                isActive = accessibilityActive,
             )
 
             Spacer(Modifier.height(24.dp))
