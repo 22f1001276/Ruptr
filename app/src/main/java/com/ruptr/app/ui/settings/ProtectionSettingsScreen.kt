@@ -188,8 +188,9 @@ fun ProtectionSettingsScreen(
             LayerCard(
                 marker = "T",
                 title = "Tamper Guard",
-                detail = "Uninstalling, Force stop, clearing RUPTR's data and switching off the " +
-                    "detector all go through the pause first. The rest of Settings works as usual.",
+                detail = "Uninstalling, Force stop and clearing RUPTR's data go through the pause " +
+                    "first. You can switch the detector on and off freely in Android's " +
+                    "accessibility settings, and it steps aside for bank and UPI apps on its own.",
                 isActive = accessibilityActive,
             )
 

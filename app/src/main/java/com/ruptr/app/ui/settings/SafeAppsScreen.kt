@@ -3,7 +3,6 @@ package com.ruptr.app.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -142,7 +141,7 @@ fun SafeAppsScreen(onBack: () -> Unit) {
             )
 
             Spacer(Modifier.height(22.dp))
-            DetectorOffExplainer(canRemind = canRemind || detectorOff.isEmpty())
+            DetectorOffExplainer(canRemind = canRemind)
 
             Spacer(Modifier.height(28.dp))
             SectionLabel("On this phone")
@@ -180,19 +179,7 @@ fun SafeAppsScreen(onBack: () -> Unit) {
                             builtIn = SafeApps.isDefault(app.packageName),
                             detectorOff = DetectorStepAside.isMarked(detectorOff, app.packageName),
                             onDetectorOffChange = { off ->
-                                if (off && !DetectorStepAside.canRemind(context)) {
-                                    // The detector never goes off without a visible way back.
-                                    runCatching {
-                                        context.startActivity(DetectorStepAside.notificationSettingsIntent(context))
-                                    }
-                                    Toast.makeText(
-                                        context,
-                                        "Allow RUPTR notifications first, so it can remind you to switch the detector back on.",
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                                } else {
-                                    DetectorStepAside.setMarked(context, app.packageName, off)
-                                }
+                                DetectorStepAside.setMarked(context, app.packageName, off)
                                 version++
                             },
                             onRemove = {
@@ -243,24 +230,25 @@ private fun DetectorOffExplainer(canRemind: Boolean) {
         Icon(Icons.Rounded.Info, contentDescription = null, tint = RuptrColor.Fire)
         Column(modifier = Modifier.padding(start = 12.dp)) {
             Text(
-                text = "App still won't open?",
+                text = "Bank and UPI apps just open",
                 color = RuptrColor.PrimaryText,
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                text = "Some bank apps refuse to open while any accessibility service is on, and " +
-                    "Android doesn't let any app hide from that check. Turn on \"Detector off here\" " +
-                    "for that app: RUPTR switches its detector off when you open it and leaves a " +
-                    "notification to switch it back on when you're done. DNS Shield keeps " +
-                    "filtering the whole time.",
+                text = "Banking, UPI and investing apps warn or refuse to open while any " +
+                    "accessibility service is on, and Android lets no app hide from that check. So " +
+                    "RUPTR switches its detector off the moment you tap one, and leaves a " +
+                    "notification that takes you straight to its switch when you're done. DNS " +
+                    "Shield keeps filtering the whole time. Use \"Detector off here\" to change " +
+                    "this for any app.",
                 modifier = Modifier.padding(top = 6.dp),
                 color = RuptrColor.MutedText,
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (!canRemind) {
                 Text(
-                    text = "RUPTR notifications are off, so the detector stays on in every app " +
-                        "until you allow them.",
+                    text = "RUPTR notifications are off, so there's no reminder to switch the " +
+                        "detector back on. Allow them so you don't forget.",
                     modifier = Modifier.padding(top = 8.dp),
                     color = RuptrColor.Warning,
                     style = MaterialTheme.typography.bodyMedium,

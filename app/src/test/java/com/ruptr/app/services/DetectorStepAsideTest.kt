@@ -13,6 +13,23 @@ class DetectorStepAsideTest {
     }
 
     @Test
+    fun `finance apps step aside by default until the user turns one off`() {
+        val defaults = setOf("com.google.android.apps.nbu.paisa.user", "in.org.npci.upiapp")
+        val resolved = DetectorStepAside.resolve(defaults, marked = emptySet(), unmarked = setOf("IN.ORG.NPCI.UPIAPP"))
+        assertTrue(DetectorStepAside.isMarked(resolved, "com.google.android.apps.nbu.paisa.user"))
+        assertFalse(DetectorStepAside.isMarked(resolved, "in.org.npci.upiapp"))
+    }
+
+    @Test
+    fun `other safe apps step aside only when the user marks them`() {
+        val defaults = setOf("com.google.android.apps.nbu.paisa.user")
+        assertFalse(DetectorStepAside.isMarked(DetectorStepAside.resolve(defaults, emptySet(), emptySet()), "com.flipkart.android"))
+        assertTrue(
+            DetectorStepAside.isMarked(DetectorStepAside.resolve(defaults, setOf("com.flipkart.android"), emptySet()), "com.flipkart.android"),
+        )
+    }
+
+    @Test
     fun `unmarked apps never switch the detector off`() {
         val marked = setOf("com.canarabank.mobility")
         assertFalse(DetectorStepAside.isMarked(marked, "in.org.npci.upiapp"))
