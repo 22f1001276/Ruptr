@@ -4,9 +4,11 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -15,35 +17,66 @@ import com.ruptr.app.R
 import java.util.Locale
 
 /**
- * For the few banking and UPI apps that refuse to open while any accessibility service is on.
+ * For banking, UPI and brokerage apps, which refuse to run (or warn) while any accessibility
+ * service is on.
  *
  * Android gives no app a way to hide its accessibility service from that check, and RUPTR does
- * not ask for the system-level permissions that would let it switch itself on and off at will:
- * they would let any bug in RUPTR change protected settings. Instead, for apps the user marks,
- * the detector uses Android's ordinary disableSelf() when the app opens and leaves a reminder to
- * switch it back on. Only the user can do that, in Android's own settings. DNS Shield keeps
- * filtering throughout.
+ * not ask for the system-level permissions that would let it switch itself back on: they would
+ * let any bug in RUPTR change protected settings. So, by default for every finance app (and for
+ * any other safe app the user picks), the detector uses Android's ordinary disableSelf() the
+ * moment the app's icon is tapped or its window opens, and leaves a reminder that goes straight
+ * to the detector's own switch. DNS Shield keeps filtering throughout.
  */
 object DetectorStepAside {
     private const val PREFERENCES_NAME = "ruptr_protection"
     private const val KEY_PACKAGES = "detector_step_aside_packages"
+    private const val KEY_UNMARKED = "detector_step_aside_unmarked"
     private const val KEY_SWITCHED_OFF_FOR = "detector_switched_off_for"
+    private const val LABEL_CACHE_MS = 2L * 60 * 1_000
+
+    /** Settings' page for one service; public in Settings, not in the SDK. */
+    private const val ACTION_ACCESSIBILITY_DETAILS = "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
+    @Volatile
+    private var labelCache: Pair<Long, Map<String, String>>? = null
     private const val CHANNEL_ID = "ruptr_safe_apps"
     private const val REMINDER_ID = 204
 
-    /** Safe apps the user marked as refusing accessibility services. */
-    fun packages(context: Context): Set<String> =
-        preferences(context).getStringSet(KEY_PACKAGES, null).orEmpty()
+    /** Every finance app unless the user turned it off, plus other safe apps the user marked. */
+    fun packages(context: Context): Set<String> {
+        val prefs = preferences(context)
+        return resolve(
+            defaults = SafeApps.FINANCE_PACKAGES,
+            marked = prefs.getStringSet(KEY_PACKAGES, null).orEmpty(),
+            unmarked = prefs.getStringSet(KEY_UNMARKED, null).orEmpty(),
+        )
+    }
+
+    internal fun resolve(defaults: Set<String>, marked: Set<String>, unmarked: Set<String>): Set<String> =
+        defaults.filterNot { isMarked(unmarked, it) }.toSet() + marked.filterNot { isMarked(unmarked, it) }
+
+    /** Only safe apps qualify, so a browser or chat app can never switch the detector off. */
+    fun appliesTo(context: Context, packageName: String): Boolean =
+        isMarked(packages(context), packageName) && SafeApps.isSafe(context, packageName)
 
     /**
-     * Only safe apps qualify, so a browser or chat app can never switch the detector off. And the
-     * detector is never switched off without a reminder the user can see: with notifications
-     * off, it simply stays on.
+     * The step-aside app whose launcher icon reads [label], so the detector can step aside on
+     * the tap itself, before the app has started and had a chance to look for it.
      */
-    fun appliesTo(context: Context, packageName: String): Boolean =
-        isMarked(packages(context), packageName) &&
-            SafeApps.isSafe(context, packageName) &&
-            canRemind(context)
+    fun packageForLabel(context: Context, label: String): String? {
+        val key = label.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return null
+        val now = System.currentTimeMillis()
+        val cached = labelCache?.takeIf { now - it.first < LABEL_CACHE_MS }?.second
+        val labels = cached ?: run {
+            val pm = context.packageManager
+            packages(context).mapNotNull { pkg ->
+                runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }
+                    .getOrNull()?.let { it.trim().lowercase(Locale.ROOT) to pkg }
+            }.toMap().also { labelCache = now to it }
+        }
+        return labels[key]
+    }
 
     /** Whether the switch-back-on reminder can actually be shown. */
     fun canRemind(context: Context): Boolean =
@@ -58,10 +91,16 @@ object DetectorStepAside {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun setMarked(context: Context, packageName: String, marked: Boolean) {
-        val current = packages(context).filterNot { it.equals(packageName, ignoreCase = true) }.toSet()
-        preferences(context).edit()
-            .putStringSet(KEY_PACKAGES, if (marked) current + packageName else current)
+        val prefs = preferences(context)
+        val on = prefs.getStringSet(KEY_PACKAGES, null).orEmpty()
+            .filterNot { it.equals(packageName, ignoreCase = true) }.toSet()
+        val off = prefs.getStringSet(KEY_UNMARKED, null).orEmpty()
+            .filterNot { it.equals(packageName, ignoreCase = true) }.toSet()
+        prefs.edit()
+            .putStringSet(KEY_PACKAGES, if (marked) on + packageName else on)
+            .putStringSet(KEY_UNMARKED, if (marked) off else off + packageName)
             .apply()
+        labelCache = null
     }
 
     /** Records why the detector is about to switch itself off and posts the reminder at once. */
@@ -82,9 +121,23 @@ object DetectorStepAside {
     }
 
     /**
-     * Android's Accessibility settings. The page for one service is system-only, so apps can only
-     * open the list, where the user taps RUPTR's detector.
+     * The detector's own switch in Android's settings, so turning it back on is one switch and a
+     * confirmation. Android 11+ opens a service's page for the app that owns it; older versions,
+     * or a skin without that page, get the list of services.
      */
+    fun detectorSwitchIntent(context: Context): Intent {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val details = Intent(ACTION_ACCESSIBILITY_DETAILS)
+                .putExtra(
+                    Intent.EXTRA_COMPONENT_NAME,
+                    ComponentName(context, RuptrAccessibilityService::class.java).flattenToString(),
+                )
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (details.resolveActivity(context.packageManager) != null) return details
+        }
+        return accessibilitySettingsIntent()
+    }
+
     fun accessibilitySettingsIntent(): Intent =
         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
@@ -110,7 +163,7 @@ object DetectorStepAside {
         val openSettings = PendingIntent.getActivity(
             context,
             REMINDER_ID,
-            accessibilitySettingsIntent(),
+            detectorSwitchIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -121,7 +174,7 @@ object DetectorStepAside {
                 NotificationCompat.BigTextStyle().bigText(
                     "It switched off so $appName could open. DNS Shield is still filtering, but " +
                         "browsers aren't watched until you switch it back on. When you're done, " +
-                        "tap here and turn on RUPTR browser detector.",
+                        "tap here and switch it on.",
                 ),
             )
             .setContentIntent(openSettings)
@@ -136,7 +189,4 @@ object DetectorStepAside {
 
     private fun preferences(context: Context) = context.applicationContext
         .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-
-    @Suppress("unused")
-    private fun lower(value: String) = value.lowercase(Locale.ROOT)
 }

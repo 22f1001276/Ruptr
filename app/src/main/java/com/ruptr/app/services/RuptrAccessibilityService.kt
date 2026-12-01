@@ -126,6 +126,11 @@ class RuptrAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString()?.lowercase().orEmpty()
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            // Clicks are only wanted from the home screen: tapping a bank app's icon.
+            if (packageName in launcherPackages) onLauncherTap(event)
+            return
+        }
         if (SafeApps.isSafe(this, packageName)) {
             onSafeAppEvent(event, packageName)
             return
@@ -373,11 +378,25 @@ class RuptrAccessibilityService : AccessibilityService() {
         // Leaving a browser for a safe app must not let delayed browser work fire over it.
         browserForegroundGate.leave()
         cancelPendingDetectionWork()
-        if (DetectorStepAside.appliesTo(this, packageName)) {
-            // The reminder goes up first, so the user always has a way back.
-            DetectorStepAside.onSwitchingOff(applicationContext, packageName)
-            disableSelf()
-        }
+        if (DetectorStepAside.appliesTo(this, packageName)) stepAside(packageName)
+    }
+
+    /**
+     * A tap on a home-screen icon. When it is a bank or UPI app's, the detector steps aside on
+     * the tap itself, before the app starts: many of them look for accessibility services the
+     * moment they launch, earlier than their first window.
+     */
+    private fun onLauncherTap(event: AccessibilityEvent) {
+        val labels = event.text.mapNotNull { it?.toString() } + listOfNotNull(event.contentDescription?.toString())
+        val target = labels.firstNotNullOfOrNull { DetectorStepAside.packageForLabel(this, it) } ?: return
+        if (DetectorStepAside.appliesTo(this, target)) stepAside(target)
+    }
+
+    private fun stepAside(packageName: String) {
+        cancelPendingDetectionWork()
+        // The reminder goes up first, so the user always has a way back.
+        DetectorStepAside.onSwitchingOff(applicationContext, packageName)
+        disableSelf()
     }
 
     /** System screens that can remove or switch off RUPTR: settings, installers, store and launcher. */
@@ -460,22 +479,6 @@ class RuptrAccessibilityService : AccessibilityService() {
                 interceptRemoval(packageName)
                 return
             }
-
-            // The detector's own switch turns every guard off with it, so its page gets the same
-            // cover and reflection as Force stop. Only a window that mentions RUPTR at all is read
-            // in full; the list of services stays usable.
-            if (packageName !in TamperGuardPolicy.GUARDED_PACKAGES) return
-            val serviceLabel = getString(R.string.accessibility_service_label)
-            if (quick.none { it.contains(appLabel, ignoreCase = true) } &&
-                quickLabels(root, listOf(serviceLabel)).isEmpty()
-            ) return
-            val isDetectorPage = TamperGuardPolicy.isDetectorPage(
-                packageName = packageName,
-                screenTexts = readScreenLabels(root),
-                serviceLabel = serviceLabel,
-                serviceDescription = getString(R.string.accessibility_service_description),
-            )
-            if (isDetectorPage) interceptRemoval(packageName)
         } finally {
             root.recycle()
         }

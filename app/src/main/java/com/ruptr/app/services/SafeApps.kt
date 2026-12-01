@@ -26,8 +26,11 @@ object SafeApps {
 
     enum class Refusal { BROWSER, CONTENT, SYSTEM }
 
-    /** Finance, UPI, banking, brokerage and shopping apps, safe out of the box when installed. */
-    val DEFAULT_SAFE_PACKAGES: Set<String> = setOf(
+    /**
+     * UPI, banking and brokerage apps. Many of them refuse to run while any accessibility service
+     * is on, so by default the detector steps aside while one is open ([DetectorStepAside]).
+     */
+    val FINANCE_PACKAGES: Set<String> = setOf(
         // UPI and wallets
         "in.org.npci.upiapp", // BHIM
         "com.google.android.apps.nbu.paisa.user", // Google Pay
@@ -65,6 +68,10 @@ object SafeApps {
         "com.paytmmoney",
         "com.dhan.live",
         "com.zerodha.coin",
+    )
+
+    /** Finance, UPI, banking, brokerage and shopping apps, safe out of the box when installed. */
+    val DEFAULT_SAFE_PACKAGES: Set<String> = FINANCE_PACKAGES + setOf(
         // Shopping and delivery
         "in.amazon.mShop.android.shopping",
         "com.flipkart.android",
